@@ -1,0 +1,106 @@
+{
+  "name": "studyflow",
+  "version": "5.4.0",
+  "description": "Liquid Glass desktop study suite: Flip Clock, Study Shelves, Audio, Whiteboard, Calculator & Periodic Table",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win portable nsis",
+    "dist:portable": "electron-builder --win portable",
+    "dist:setup": "electron-builder --win nsis"
+  },
+  "build": {
+    "appId": "com.studyflow.widget",
+    "productName": "StudyFlow",
+    "afterPack": "scripts/embed-icon.js",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "popout-preload.js",
+      "renderer.js",
+      "index.html",
+      "styles.css",
+      "overlay.html",
+      "overlay.js",
+      "overlay-preload.js",
+      "shelf-window.html",
+      "shelf-window.js",
+      "calc-window.html",
+      "calc-window.js",
+      "calc-guide.html",
+      "calc-guide.js",
+      "periodic-window.html",
+      "periodic-window.js",
+      "package.json",
+      "data/**/*",
+      "modules/**/*",
+      "workers/**/*",
+      "assets/**/*"
+    ],
+    "asarUnpack": [
+      "workers/**/*"
+    ],
+    "win": {
+      "icon": "assets/icon.ico",
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "signAndEditExecutable": false
+    },
+    "portable": {
+      "artifactName": "StudyFlow-Portable-${version}.exe"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "runAfterFinish": true,
+      "shortcutName": "StudyFlow",
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico",
+      "installerHeaderIcon": "assets/icon.ico",
+      "installerSidebar": "assets/installer-sidebar.bmp",
+      "artifactName": "StudyFlow-Setup-${version}.exe"
+    }
+  },
+  "keywords": [
+    "study",
+    "pomodoro",
+    "flip-clock",
+    "liquid-glass",
+    "stem",
+    "widget"
+  ],
+  "author": "M7md-3mr",
+  "homepage": "https://github.com/M7md-3mr/StudyFlow#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/M7md-3mr/StudyFlow.git"
+  },
+  "bugs": {
+    "url": "https://github.com/M7md-3mr/StudyFlow/issues"
+  },
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "electron": "^41.0.0",
+    "electron-builder": "^26.18.0"
+  }
+}
+

@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:;"
+  />
+  <title>StudyFlow Whiteboard</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden; background: transparent;
+      font-family: 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif; color: #f1f5f9;
+    }
+    canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+    #bg-canvas { z-index: 1; }
+    #draw-canvas { z-index: 2; cursor: none; touch-action: none; }
+
+    /* Brush cursor ring */
+    #cursor-ring {
+      position: fixed; z-index: 15; pointer-events: none; display: none;
+      border-radius: 50%; transform: translate(-50%, -50%);
+      border: 1.5px solid rgba(255, 255, 255, 0.95);
+      box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(0, 0, 0, 0.35);
+    }
+
+    /* ===== Floating Liquid-Glass Dock ===== */
+    #dock {
+      position: fixed; z-index: 20; top: 14px; left: 50%; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 4px;
+      padding: 7px 10px; border-radius: 20px; width: max-content; max-width: min(920px, calc(100vw - 24px));
+      background: linear-gradient(155deg, rgba(20, 28, 50, 0.94), rgba(9, 13, 26, 0.96));
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+      backdrop-filter: blur(22px) saturate(175%);
+      flex-wrap: wrap; justify-content: center; row-gap: 6px;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    #dock.interact-mode {
+      border-color: rgba(52, 211, 153, 0.65);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.52), 0 0 0 2px rgba(52, 211, 153, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    }
+    #dock.collapsed .grp:not(.grp-keep) { display: none; }
+    .grip {
+      width: 16px; height: 30px; display: flex; align-items: center; justify-content: center;
+      color: #64748b; cursor: grab; font-size: 13px; letter-spacing: -2px;
+    }
+    .grip:active { cursor: grabbing; }
+    .grp { display: flex; align-items: center; gap: 3px; }
+    .vsep { width: 1px; height: 24px; background: rgba(255, 255, 255, 0.14); margin: 0 4px; }
+
+    .ibtn {
+      width: 31px; height: 31px; border-radius: 10px; border: 1px solid transparent;
+      background: transparent; color: #cbd5e1; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+      transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease, transform 0.12s ease;
+    }
+    .ibtn svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; }
+    .ibtn:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+    .ibtn:active { transform: scale(0.94); }
+    .ibtn.active { background: rgba(56, 189, 248, 0.26); border-color: rgba(56, 189, 248, 0.72); color: #fff; }
+    .ibtn:disabled { opacity: 0.32; pointer-events: none; }
+    .ibtn.danger:hover { background: rgba(244, 63, 94, 0.28); color: #fff; }
+
+    /* Draw / Control PC Pass-Through Switcher */
+    .mode-switch {
+      display: inline-flex; padding: 2px; border-radius: 11px; gap: 2px;
+      background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .mode-switch button {
+      height: 27px; padding: 0 10px; border-radius: 8px; border: none; cursor: pointer;
+      background: transparent; color: #94a3b8; font-size: 11.5px; font-weight: 700; font-family: inherit;
+      display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+      transition: all 0.14s ease;
+    }
+    .mode-switch button svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .mode-switch button:hover { color: #fff; }
+    .mode-switch button.active {
+      background: rgba(56, 189, 248, 0.32); color: #fff;
+      box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.6);
+    }
+    .mode-switch button.interact-active {
+      background: rgba(52, 211, 153, 0.3); color: #ecfdf5;
+      box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.72);
+    }
+
+    .seg {
+      display: inline-flex; padding: 2px; border-radius: 11px; gap: 2px;
+      background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .seg button {
+      height: 26px; padding: 0 9px; border-radius: 8px; border: none; cursor: pointer;
+      background: transparent; color: #94a3b8; font-size: 11px; font-weight: 700; font-family: inherit;
+      display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+    }
+    .seg button:hover { color: #fff; }
+    .seg button.active { background: rgba(56, 189, 248, 0.3); color: #fff; box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.55); }
+    .seg .dot { width: 9px; height: 9px; border-radius: 3px; border: 1.5px solid rgba(255, 255, 255, 0.55); }
+    .dot.clear { background: repeating-conic-gradient(#94a3b8 0% 25%, transparent 0% 50%) 50% / 6px 6px; }
+    .dot.white { background: #fff; }
+    .dot.dark { background: #0b1020; }
+
+    .swatch {
+      width: 20px; height: 20px; border-radius: 50%; cursor: pointer; padding: 0;
+      border: 2px solid rgba(255, 255, 255, 0.28); transition: transform 0.12s ease;
+    }
+    .swatch:hover { transform: scale(1.14); }
+    .swatch.active { border-color: #fff; transform: scale(1.2); box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.55); }
+
+    /* Conic Rainbow Custom Color Wheel Button (Last Swatch) */
+    #wheel-trigger {
+      position: relative; width: 24px; height: 24px; border-radius: 50%; cursor: pointer; padding: 3px;
+      border: 1.5px solid rgba(255, 255, 255, 0.55);
+      background: conic-gradient(#ef4444, #f59e0b, #eab308, #22c55e, #06b6d4, #3b82f6, #a855f7, #ec4899, #ef4444);
+      display: inline-flex; align-items: center; justify-content: center;
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+    #wheel-trigger:hover { transform: scale(1.12); }
+    #wheel-trigger.open { transform: scale(1.16); box-shadow: 0 0 0 2.5px rgba(56, 189, 248, 0.7); }
+    #wheel-trigger-core {
+      width: 100%; height: 100%; border-radius: 50%;
+      border: 1.5px solid rgba(15, 23, 42, 0.85);
+      background: #38bdf8;
+    }
+
+    .size-wrap { display: flex; align-items: center; gap: 6px; padding: 0 3px; }
+    .size-preview { width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; }
+    .size-preview i { display: block; border-radius: 50%; background: #e2e8f0; }
+    #size-slider {
+      -webkit-appearance: none; appearance: none; width: 76px; height: 4px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.22); outline: none; cursor: pointer;
+    }
+    #size-slider::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 13px; height: 13px; border-radius: 50%;
+      background: #f8fafc; border: 2px solid #38bdf8; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+    }
+
+    .pill-btn {
+      height: 30px; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.08); color: #e2e8f0; font-size: 11.5px; font-weight: 700;
+      cursor: pointer; font-family: inherit; display: inline-flex; align-items: center; gap: 5px;
+    }
+    .pill-btn:hover { background: rgba(255, 255, 255, 0.17); }
+    .pill-btn.primary { background: linear-gradient(135deg, #818cf8, #38bdf8); border: none; color: #06101f; }
+    .pill-btn.primary:hover { filter: brightness(1.1); }
+    .pill-btn svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+    /* ===== Custom Color Wheel Studio Popover ===== */
+    #color-popover {
+      position: fixed; z-index: 30; width: 266px; padding: 12px; border-radius: 18px;
+      background: linear-gradient(160deg, rgba(18, 25, 45, 0.97), rgba(8, 12, 24, 0.98));
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+      backdrop-filter: blur(24px) saturate(180%);
+      display: none; flex-direction: column; gap: 10px;
+    }
+    #color-popover.open { display: flex; }
+    .cp-head { display: flex; align-items: center; justify-content: space-between; }
+    .cp-title { font-size: 11.5px; font-weight: 800; color: #e2e8f0; letter-spacing: 0.3px; }
+    .cp-preview-row { display: flex; align-items: center; gap: 8px; }
+    .cp-preview-swatch {
+      width: 28px; height: 22px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.28);
+      background-image: linear-gradient(45deg, #475569 25%, transparent 25%),
+        linear-gradient(-45deg, #475569 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #475569 75%),
+        linear-gradient(-45deg, transparent 75%, #475569 75%);
+      background-size: 8px 8px; background-position: 0 0, 0 4px, 4px -4px, -4px 0;
+      overflow: hidden; position: relative;
+    }
+    .cp-preview-fill { position: absolute; inset: 0; }
+    .cp-close {
+      width: 22px; height: 22px; border-radius: 7px; border: none; background: rgba(255,255,255,0.08);
+      color: #cbd5e1; cursor: pointer; font-size: 12px; font-weight: 700;
+    }
+    .cp-close:hover { background: rgba(244,63,94,0.3); color: #fff; }
+
+    .wheel-stage {
+      position: relative; width: 176px; height: 176px; margin: 0 auto; cursor: crosshair;
+    }
+    #wheel-canvas {
+      position: static; width: 176px; height: 176px; border-radius: 50%;
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.16), 0 8px 20px rgba(0, 0, 0, 0.45);
+    }
+    #wheel-knob {
+      position: absolute; width: 16px; height: 16px; border-radius: 50%;
+      border: 2.5px solid #fff; box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.7), 0 2px 6px rgba(0, 0, 0, 0.5);
+      transform: translate(-50%, -50%); pointer-events: none;
+    }
+
+    .cp-slider-row { display: flex; flex-direction: column; gap: 4px; }
+    .cp-slider-meta { display: flex; justify-content: space-between; font-size: 10px; font-weight: 700; color: #94a3b8; }
+    .cp-slider-meta strong { color: #e2e8f0; font-family: 'Cascadia Mono', Consolas, monospace; }
+    .cp-track-wrap {
+      position: relative; height: 14px; border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+    }
+    .cp-track-wrap.checker {
+      background-image: linear-gradient(45deg, #334155 25%, transparent 25%),
+        linear-gradient(-45deg, #334155 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #334155 75%),
+        linear-gradient(-45deg, transparent 75%, #334155 75%);
+      background-size: 8px 8px; background-position: 0 0, 0 4px, 4px -4px, -4px 0;
+    }
+    .cp-track-grad { position: absolute; inset: 0; border-radius: 999px; pointer-events: none; }
+    .cp-range {
+      position: relative; z-index: 2; width: 100%; height: 12px; margin: 0; display: block;
+      -webkit-appearance: none; appearance: none; background: transparent; cursor: pointer; outline: none;
+    }
+    .cp-range::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%;
+      background: #fff; border: 2px solid #0f172a; box-shadow: 0 1px 5px rgba(0, 0, 0, 0.7);
+    }
+
+    .cp-fields { display: grid; grid-template-columns: 1.55fr 1fr 1fr 1fr; gap: 5px; }
+    .cp-field { display: flex; flex-direction: column; gap: 2px; }
+    .cp-field span { font-size: 9px; font-weight: 800; color: #94a3b8; text-align: center; }
+    .cp-field input {
+      width: 100%; height: 26px; padding: 0 5px; border-radius: 7px; text-align: center;
+      border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(6, 10, 22, 0.8);
+      color: #f8fafc; font-family: 'Cascadia Mono', Consolas, monospace; font-size: 11px; font-weight: 700;
+      outline: none; user-select: text;
+    }
+    .cp-field input:focus { border-color: #38bdf8; }
+
+    .cp-recents { display: flex; align-items: center; gap: 6px; padding-top: 2px; }
+    .cp-recents-lbl { font-size: 9.5px; font-weight: 700; color: #64748b; }
+    .cp-recent-list { display: flex; gap: 5px; flex: 1; }
+    .cp-recent-dot {
+      width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,0.35);
+      cursor: pointer; transition: transform 0.12s ease;
+    }
+    .cp-recent-dot:hover { transform: scale(1.18); }
+
+    /* Text tool input */
+    #text-box {
+      position: fixed; z-index: 25; display: none; min-width: 120px; min-height: 36px; max-width: 70vw;
+      padding: 4px; border: 1.5px dashed #38bdf8; border-radius: 6px; resize: none; overflow: hidden;
+      background: rgba(15, 23, 42, 0.35); outline: none; user-select: text;
+      font-family: 'Segoe UI', system-ui, sans-serif; font-weight: 600; white-space: pre; line-height: 1.25;
+    }
+
+    #toast {
+      position: fixed; z-index: 40; bottom: 28px; left: 50%; transform: translateX(-50%) translateY(10px);
+      padding: 9px 16px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
+      background: rgba(15, 23, 42, 0.94); border: 1px solid rgba(56, 189, 248, 0.5); color: #f8fafc;
+      opacity: 0; pointer-events: none; transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+  <canvas id="bg-canvas"></canvas>
+  <canvas id="draw-canvas"></canvas>
+  <div id="cursor-ring"></div>
+
+  <div id="dock" role="toolbar" aria-label="Whiteboard tools">
+    <div class="grip" id="dock-grip" title="Drag toolbar">⋮⋮</div>
+
+    <!-- Draw vs Control PC (Pass-Through) -->
+    <div class="grp grp-keep">
+      <div class="mode-switch" role="group" aria-label="Interaction mode">
+        <button type="button" id="mode-draw-btn" class="active" title="Draw on screen (V)">
+          <svg viewBox="0 0 24 24"><path d="M4 20l1-4L17 4l3 3L8 19z"/></svg>Draw
+        </button>
+        <button type="button" id="mode-interact-btn" title="Control PC / Video underneath while keeping drawings visible (V)">
+          <svg viewBox="0 0 24 24"><path d="M5 3l14 9-6 1.5L10.5 20z"/></svg>Control PC
+        </button>
+      </div>
+    </div>
+
+    <span class="vsep grp"></span>
+
+    <div class="grp">
+      <div class="seg" role="group" aria-label="Board background">
+        <button type="button" data-board="transparent" class="active" title="Transparent over screen"><span class="dot clear"></span>Clear</button>
+        <button type="button" data-board="white" title="White board"><span class="dot white"></span>White</button>
+        <button type="button" data-board="dark" title="Dark board"><span class="dot dark"></span>Dark</button>
+      </div>
+      <button type="button" id="grid-btn" class="ibtn" title="Toggle grid (G)">
+        <svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 12h16M12 4v16"/></svg>
+      </button>
+    </div>
+
+    <span class="vsep grp"></span>
+
+    <div class="grp" id="tool-group">
+      <button type="button" class="ibtn active" data-tool="pen" title="Pen (P)"><svg viewBox="0 0 24 24"><path d="M4 20l1-4L17 4l3 3L8 19z"/><path d="M14 7l3 3"/></svg></button>
+      <button type="button" class="ibtn" data-tool="highlight" title="Highlighter (H)"><svg viewBox="0 0 24 24"><path d="M9 15l-4 4h5l2-2M15 4l5 5-8 8-5-5z"/></svg></button>
+      <button type="button" class="ibtn" data-tool="line" title="Line (L)"><svg viewBox="0 0 24 24"><path d="M5 19L19 5"/></svg></button>
+      <button type="button" class="ibtn" data-tool="arrow" title="Arrow (A)"><svg viewBox="0 0 24 24"><path d="M5 19L19 5M9 5h10v10"/></svg></button>
+      <button type="button" class="ibtn" data-tool="rect" title="Rectangle (R)"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="2"/></svg></button>
+      <button type="button" class="ibtn" data-tool="circle" title="Ellipse (O)"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="8" ry="6"/></svg></button>
+      <button type="button" class="ibtn" data-tool="text" title="Text (T)"><svg viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg></button>
+      <button type="button" class="ibtn" data-tool="eraser" title="Eraser (E)"><svg viewBox="0 0 24 24"><path d="M7 20h12M5 15l9-9 5 5-6 6H8z"/></svg></button>
+    </div>
+
+    <span class="vsep grp"></span>
+
+    <div class="grp">
+      <button type="button" class="swatch active" data-color="#38bdf8" style="background:#38bdf8" title="Cyan"></button>
+      <button type="button" class="swatch" data-color="#fb7185" style="background:#fb7185" title="Rose"></button>
+      <button type="button" class="swatch" data-color="#34d399" style="background:#34d399" title="Green"></button>
+      <button type="button" class="swatch" data-color="#fbbf24" style="background:#fbbf24" title="Amber"></button>
+      <button type="button" class="swatch" data-color="#c084fc" style="background:#c084fc" title="Violet"></button>
+      <button type="button" class="swatch" data-color="#ffffff" style="background:#ffffff" title="White"></button>
+      <button type="button" class="swatch" data-color="#0f172a" style="background:#0f172a" title="Black"></button>
+      <button type="button" id="wheel-trigger" title="Color Wheel — HEX, RGB & Opacity">
+        <span id="wheel-trigger-core"></span>
+      </button>
+    </div>
+
+    <span class="vsep grp"></span>
+
+    <div class="grp size-wrap">
+      <div class="size-preview"><i id="size-dot"></i></div>
+      <input type="range" id="size-slider" min="1" max="40" value="5" title="Brush size ([ and ])" />
+    </div>
+
+    <span class="vsep grp"></span>
+
+    <div class="grp">
+      <button type="button" id="undo-btn" class="ibtn" title="Undo (Ctrl+Z)"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3"/></svg></button>
+      <button type="button" id="redo-btn" class="ibtn" title="Redo (Ctrl+Y)"><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5M20 9H10a6 6 0 000 12h3"/></svg></button>
+      <button type="button" id="clear-btn" class="ibtn danger" title="Clear board"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+    </div>
+
+    <span class="vsep grp"></span>
+
+    <div class="grp grp-keep">
+      <button type="button" id="collapse-btn" class="ibtn" title="Collapse toolbar"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
+      <button type="button" id="save-btn" class="pill-btn primary grp" title="Save PNG & copy (Ctrl+S)"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"/></svg>Save</button>
+      <button type="button" id="close-btn" class="ibtn danger" title="Hide whiteboard (Esc)"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+  </div>
+
+  <!-- Custom Color Wheel Studio Popover (HSV Wheel + Brightness + Opacity + HEX/RGB) -->
+  <div id="color-popover" role="dialog" aria-label="Custom color picker">
+    <div class="cp-head">
+      <span class="cp-title">Color Studio</span>
+      <div class="cp-preview-row">
+        <div class="cp-preview-swatch"><div id="cp-preview-fill" class="cp-preview-fill"></div></div>
+        <button type="button" id="cp-close-btn" class="cp-close" title="Close">✕</button>
+      </div>
+    </div>
+
+    <div class="wheel-stage" id="wheel-stage">
+      <canvas id="wheel-canvas" width="352" height="352"></canvas>
+      <div id="wheel-knob"></div>
+    </div>
+
+    <div class="cp-slider-row">
+      <div class="cp-slider-meta"><span>Brightness</span><strong id="cp-val-pct">97%</strong></div>
+      <div class="cp-track-wrap">
+        <div id="cp-val-grad" class="cp-track-grad"></div>
+        <input type="range" id="cp-val-slider" class="cp-range" min="0" max="100" value="97" />
+      </div>
+    </div>
+
+    <div class="cp-slider-row">
+      <div class="cp-slider-meta"><span>Opacity</span><strong id="cp-alpha-pct">100%</strong></div>
+      <div class="cp-track-wrap checker">
+        <div id="cp-alpha-grad" class="cp-track-grad"></div>
+        <input type="range" id="cp-alpha-slider" class="cp-range" min="10" max="100" value="100" />
+      </div>
+    </div>
+
+    <div class="cp-fields">
+      <label class="cp-field"><span>HEX</span><input id="cp-hex" type="text" maxlength="7" value="#38BDF8" spellcheck="false" /></label>
+      <label class="cp-field"><span>R</span><input id="cp-r" type="number" min="0" max="255" value="56" /></label>
+      <label class="cp-field"><span>G</span><input id="cp-g" type="number" min="0" max="255" value="189" /></label>
+      <label class="cp-field"><span>B</span><input id="cp-b" type="number" min="0" max="255" value="248" /></label>
+    </div>
+
+    <div class="cp-recents">
+      <span class="cp-recents-lbl">Recent</span>
+      <div id="cp-recent-list" class="cp-recent-list"></div>
+    </div>
+  </div>
+
+  <textarea id="text-box" rows="1" spellcheck="false" placeholder="Text..."></textarea>
+  <div id="toast"></div>
+
+  <script src="overlay.js"></script>
+</body>
+</html>

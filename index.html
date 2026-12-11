@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="obsidian">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; media-src 'self' file: https://ice2.somafm.com https://*.somafm.com data: blob:; connect-src 'self' https://ice2.somafm.com https://*.somafm.com;"
+  />
+  <title>StudyFlow</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- =========================================================
+       VIEW 1: TRANSPARENT CORNER VIDEO CLOCK HUD (224 x 78)
+       ========================================================= -->
+  <div id="corner-clock" class="corner-clock glass-surface hidden">
+    <div class="corner-top-bar">
+      <div class="corner-drag-handle" title="Drag to reposition">
+        <span id="corner-dot" class="corner-dot"></span>
+        <span id="corner-mode-tag" class="corner-mode-tag">STOPWATCH</span>
+        <span id="corner-live-time" class="corner-live-time">12:00</span>
+      </div>
+      <div class="corner-hover-actions no-drag">
+        <button id="corner-play-btn" type="button" class="corner-micro-btn accent" title="Start / Pause" aria-label="Start or pause">
+          <svg class="ico-xs" viewBox="0 0 16 16"><path d="M4.5 3.2L12.8 8l-8.3 4.8V3.2z" fill="currentColor"/></svg>
+        </button>
+        <button id="corner-reset-btn" type="button" class="corner-micro-btn" title="Reset" aria-label="Reset timer">
+          <svg class="ico-xs" viewBox="0 0 16 16"><path d="M3.2 7.8a4.8 4.8 0 1 1 1.4 3.4M2.5 4.4v3.6h3.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button id="corner-snap-btn" type="button" class="corner-micro-btn" title="Cycle Screen Corner (TR / BR / BL / TL)" aria-label="Snap to next corner">
+          <svg class="ico-xs" viewBox="0 0 16 16"><path d="M9.5 3h3.5v3.5M6.5 13H3V9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button id="corner-size-btn" type="button" class="corner-size-pill" title="Cycle Clock Size (or Ctrl+Scroll to resize)">M</button>
+        <button id="corner-island-btn" type="button" class="corner-micro-btn" title="Switch to Dynamic Island (Ctrl+Shift+5)" aria-label="Dynamic island">
+          <svg class="ico-xs" viewBox="0 0 16 16"><rect x="2.2" y="5" width="11.6" height="6" rx="3" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+        </button>
+        <button id="corner-hub-btn" type="button" class="corner-micro-btn" title="Open Full Study Hub" aria-label="Expand full hub">
+          <svg class="ico-xs" viewBox="0 0 16 16"><path d="M9.6 3h3.4v3.4M6.4 13H3V9.6M12.8 3.2L8.9 7.1M3.2 12.8l3.9-3.9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="corner-digits-wrap corner-drag-zone">
+      <div id="corner-flip-clock" class="corner-flip-digits">00:00:00</div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       VIEW 2: COMPACT LIQUID GLASS DYNAMIC ISLAND (564 x 100)
+       ========================================================= -->
+  <div id="compact-pill" class="dynamic-island glass-surface drop-accept-target">
+    <div class="liquid-ambient" aria-hidden="true">
+      <span class="orb orb-1"></span>
+      <span class="orb orb-2"></span>
+    </div>
+
+    <div class="island-top-row">
+      <div class="island-drag" title="Drag to move • Drop files here to save to active Shelf">
+        <div class="pill-ring-wrap">
+          <svg class="pill-ring" viewBox="0 0 38 38" aria-hidden="true">
+            <defs>
+              <linearGradient id="pillRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="var(--grad-1)" />
+                <stop offset="55%" stop-color="var(--grad-2)" />
+                <stop offset="100%" stop-color="var(--grad-3)" />
+              </linearGradient>
+            </defs>
+            <circle class="pill-ring-bg" cx="19" cy="19" r="15.5" />
+            <circle id="pill-progress" class="pill-ring-fg" cx="19" cy="19" r="15.5" />
+          </svg>
+          <span id="island-dot" class="island-dot"></span>
+        </div>
+        <div class="pill-info">
+          <div id="pill-time" class="pill-time">25:00</div>
+          <div id="pill-task" class="pill-task">Pomodoro Focus</div>
+        </div>
+      </div>
+
+      <div class="island-divider" aria-hidden="true"></div>
+
+      <div class="island-telemetry island-drag-zone">
+        <div id="island-clock" class="island-clock">12:00</div>
+        <div id="island-battery" class="island-battery" title="Battery status">
+          <svg id="battery-svg" class="tiny-ico" viewBox="0 0 16 16" aria-hidden="true">
+            <rect x="1.5" y="4.2" width="11" height="7.6" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.4" />
+            <path d="M13.8 6.4v3.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+            <rect id="battery-fill-rect" x="3.2" y="5.9" width="7.2" height="4.2" rx="0.8" fill="currentColor" />
+          </svg>
+          <svg id="battery-bolt-svg" class="tiny-ico hidden" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M9.4 1.8L3.8 8.8h4L6.6 14.2l5.6-7h-4l1.2-5.4z" fill="currentColor" />
+          </svg>
+          <span id="battery-pct">--%</span>
+        </div>
+      </div>
+
+      <div class="pill-actions no-drag">
+        <button id="pill-play-btn" type="button" class="island-btn accent" title="Start / Pause" aria-label="Start or pause">
+          <svg class="ico" viewBox="0 0 16 16"><path d="M4.5 3.2L12.8 8l-8.3 4.8V3.2z" fill="currentColor"/></svg>
+        </button>
+        <button id="pill-reset-btn" type="button" class="island-btn" title="Reset" aria-label="Reset">
+          <svg class="ico" viewBox="0 0 16 16"><path d="M3.2 7.8a4.8 4.8 0 1 1 1.4 3.4M2.5 4.4v3.6h3.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button id="pill-skip-btn" type="button" class="island-btn" title="Complete & Log Session" aria-label="Log session">
+          <svg class="ico" viewBox="0 0 16 16"><path d="M3.2 8.4l3.1 3.1 6.5-6.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button id="pill-size-btn" type="button" class="island-size-pill" title="Cycle Dynamic Island Size (or Ctrl+Scroll to resize)">M</button>
+        <button id="pill-clock-btn" type="button" class="island-chip-btn" title="Transparent Corner Clock (Ctrl+Shift+6)">
+          <svg class="ico-xs" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.8v3.4l2.3 1.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          <span>Clock</span>
+        </button>
+        <button id="pill-draw-btn" type="button" class="island-btn" title="Draw on Screen (Transparent Whiteboard)" aria-label="Screen whiteboard">
+          <svg class="ico-sm" viewBox="0 0 16 16"><path d="M11.6 2.4l2 2-7.8 7.8-2.8.8.8-2.8 7.8-7.8z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+        </button>
+        <button id="pill-expand-btn" type="button" class="island-btn" title="Expand Full Study Hub" aria-label="Expand full hub">
+          <svg class="ico" viewBox="0 0 16 16"><path d="M9.6 3h3.4v3.4M6.4 13H3V9.6M12.8 3.2L8.9 7.1M3.2 12.8l3.9-3.9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button id="pill-hide-btn" type="button" class="island-btn subtle" title="Hide to Tray" aria-label="Hide to tray">
+          <svg class="ico" viewBox="0 0 16 16"><path d="M3.5 8.5h9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </button>
+        <button id="pill-close-btn" type="button" class="island-btn danger" title="Close StudyFlow" aria-label="Close StudyFlow">
+          <svg class="ico" viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="island-media-row">
+      <div class="media-track-wrap">
+        <button id="island-audio-mode-btn" type="button" class="media-source no-drag" title="Switch audio deck (PC Media / My Audio / Ambience)">PC Media</button>
+        <span id="media-eq" class="media-eq" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span id="island-media-title" class="media-song island-drag-zone">No active media</span>
+      </div>
+
+      <div class="island-audio-controls no-drag">
+        <button id="island-prev-btn" type="button" class="sp-btn" title="Previous" aria-label="Previous">
+          <svg class="ico-xs" viewBox="0 0 16 16"><path d="M3.5 3.5v9M12.5 3.5L5.8 8l6.7 4.5v-9z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>
+        </button>
+        <button id="island-play-media-btn" type="button" class="sp-btn sp-play" title="Play / Pause Audio" aria-label="Play or pause">
+          <svg class="ico-xs" viewBox="0 0 16 16"><path d="M4.5 3.2L12.8 8l-8.3 4.8V3.2z" fill="currentColor"/></svg>
+        </button>
+        <button id="island-next-btn" type="button" class="sp-btn" title="Next" aria-label="Next">
+          <svg class="ico-xs" viewBox="0 0 16 16"><path d="M12.5 3.5v9M3.5 3.5L10.2 8l-6.7 4.5v-9z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="island-vol-wrap">
+          <button id="island-mute-btn" type="button" class="sp-btn" title="Mute / Unmute" aria-label="Mute">
+            <svg class="ico-xs" viewBox="0 0 16 16"><path d="M2.5 6.2h2.6l3.4-2.8v9.2L5.1 9.8H2.5V6.2z" fill="currentColor"/><path d="M10.8 5.6a3.5 3.5 0 0 1 0 4.8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+          </button>
+          <input id="island-volume-slider" type="range" class="glass-slider mini-slider" min="0" max="100" step="1" value="60" aria-label="Audio volume" />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       VIEW 3: FULL EXPANDED LIQUID GLASS HUB (432 x 704)
+       ========================================================= -->
+  <div id="app-shell" class="app-shell glass-surface hidden">
+    <div class="liquid-ambient" aria-hidden="true">
+      <span class="orb orb-1"></span>
+      <span class="orb orb-2"></span>
+      <span class="orb orb-3"></span>
+    </div>
+
+    <!-- Draggable Titlebar -->
+    <header class="titlebar">
+      <div class="brand">
+        <span id="status-dot" class="status-dot"></span>
+        <span class="brand-name">StudyFlow</span>
+        <span id="today-badge" class="today-badge">0m today</span>
+        <span id="streak-badge" class="streak-badge hidden">1d</span>
+      </div>
+      <div class="window-controls no-drag">
+        <button id="pin-btn" type="button" class="icon-btn active" title="Always on Top (On)" aria-label="Toggle always on top">
+          <svg class="ico" viewBox="0 0 16 16"><path d="M9.8 2.4l3.8 3.8-1.4 1.4-1.2-.5-2.6 2.6.5 1.8-1.1 1.1-2.5-2.5-2.7 2.7-.9-.9 2.7-2.7-2.5-2.5 1.1-1.1 1.8.5 2.6-2.6-.5-1.2 1.4-1.4z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>
+        </button>
+        <button id="corner-mode-btn" type="button" class="icon-btn" title="Transparent Corner Video Clock (Ctrl+Shift+6)" aria-label="Corner clock mode">
+          <svg class="ico" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 4.8v3.4l2.4 1.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+        </button>
+        <button id="compact-btn" type="button" class="icon-btn" title="Dynamic Island Pill (Ctrl+Shift+5)" aria-label="Compact mode">
+          <svg class="ico" viewBox="0 0 16 16"><path d="M3 6.4h3.4V3M13 9.6H9.6V13M6.2 6.2L2.5 2.5M9.8 9.8l3.7 3.7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button id="settings-btn" type="button" class="icon-btn" title="Themes, Hotkeys & App Settings" aria-label="Settings">
+          <svg class="ico" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.9v1.5M8 12.6v1.5M1.9 8h1.5M12.6 8h1.5M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M12.4 3.6l-1.1 1.1M4.7 11.3l-1.1 1.1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </button>
+        <button id="hide-btn" type="button" class="icon-btn" title="Hide to System Tray" aria-label="Hide to tray">
+          <svg class="ico" viewBox="0 0 16 16"><path d="M3.5 8.5h9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </button>
+        <button id="close-btn" type="button" class="icon-btn danger" title="Close StudyFlow" aria-label="Close">
+          <svg class="ico" viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- 5-Tab Liquid Glass Navigation -->
+    <nav class="tabs no-drag" role="tablist" aria-label="StudyFlow sections">
+      <button type="button" class="tab active" data-tab="focus" role="tab" aria-selected="true">Focus</button>
+      <button type="button" class="tab" data-tab="shelves" role="tab" aria-selected="false">Shelves <span id="shelf-count-pill" class="count-pill">0</span></button>
+      <button type="button" class="tab" data-tab="audio" role="tab" aria-selected="false">Audio <span id="audio-live-dot" class="live-dot hidden"></span></button>
+      <button type="button" class="tab" data-tab="tools" role="tab" aria-selected="false">Tools</button>
+      <button type="button" class="tab" data-tab="tasks" role="tab" aria-selected="false">Tasks <span id="task-count-pill" class="count-pill">0</span></button>
+    </nav>
+
+    <main class="content">
+      <!-- ==================== TAB 1: FOCUS (POMODORO + UNLIMITED FLIP STOPWATCH) ==================== -->
+      <section id="tab-focus" class="tab-panel active">
+        <div class="focus-toolbar no-drag">
+          <div class="segmented-mini" role="group" aria-label="Timer type">
+            <button id="mode-countdown-btn" type="button" class="seg-btn active">Timer</button>
+            <button id="mode-stopwatch-btn" type="button" class="seg-btn">Flip Clock</button>
+          </div>
+          <label id="auto-cycle-wrap" class="micro-toggle" title="Auto-advance Focus -> Short Break -> Long Rest">
+            <input id="auto-cycle-check" type="checkbox" />
+            <span>Auto Cycle</span>
+          </label>
+          <button id="open-custom-timer-btn" type="button" class="glass-pill-btn accent-soft" title="Set manual timer or save custom preset">
+            <svg class="ico-xs" viewBox="0 0 16 16"><path d="M8 3.2v9.6M3.2 8h9.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+            <span>Manual / Save</span>
+          </button>
+        </div>
+
+        <!-- Countdown Presets & Saved Timers -->
+        <div id="countdown-presets-area">
+          <div id="builtin-presets" class="preset-row no-drag">
+            <button type="button" class="preset-chip active" data-preset-id="builtin-focus" data-mode="focus" data-secs="1500" data-label="Pomodoro">25m Focus</button>
+            <button type="button" class="preset-chip" data-preset-id="builtin-deep" data-mode="focus" data-secs="3000" data-label="Deep Work">50m Deep</button>
+            <button type="button" class="preset-chip" data-preset-id="builtin-short" data-mode="break" data-secs="300" data-label="Short Break">5m Break</button>
+            <button type="button" class="preset-chip" data-preset-id="builtin-long" data-mode="break" data-secs="900" data-label="Long Rest">15m Rest</button>
+          </div>
+
+          <div id="custom-presets-wrap" class="custom-presets-wrap no-drag hidden">
+            <div class="custom-presets-head"><span>Saved Timers</span></div>
+            <div id="custom-presets-list" class="custom-presets-list"></div>
+          </div>
+        </div>
+
+        <!-- Countdown Luminous Dial Stage -->
+        <div id="countdown-stage" class="timer-stage">
+          <div class="timer-glass-disc" aria-hidden="true"></div>
+          <svg class="timer-svg" viewBox="0 0 212 212" aria-hidden="true">
+            <defs>
+              <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="var(--grad-1)" />
+                <stop offset="50%" stop-color="var(--grad-2)" />
+                <stop offset="100%" stop-color="var(--grad-3)" />
+              </linearGradient>
+            </defs>
+            <circle class="ring-bg" cx="106" cy="106" r="88" />
+            <circle id="timer-ring" class="ring-fg" cx="106" cy="106" r="88" />
+          </svg>
+          <div class="timer-center">
+            <div id="mode-label" class="mode-label">POMODORO</div>
+            <button id="timer-display" type="button" class="timer-display no-drag" title="Click to set manual time">25:00</button>
+            <div id="session-counter" class="session-counter">0 sessions • 0/120m</div>
+          </div>
+        </div>
+
+        <!-- Unlimited Liquid Glass Flip-Clock Stopwatch Stage -->
+        <div id="flipclock-stage" class="flipclock-stage hidden">
+          <div class="flip-subtitle">UNLIMITED STUDY FLIP CLOCK</div>
+          <div class="flip-cards-row" aria-live="polite">
+            <div class="flip-unit">
+              <div id="flip-hh" class="flip-card">00</div>
+              <span class="flip-unit-lbl">HRS</span>
+            </div>
+            <span class="flip-sep">:</span>
+            <div class="flip-unit">
+              <div id="flip-mm" class="flip-card">00</div>
+              <span class="flip-unit-lbl">MIN</span>
+            </div>
+            <span class="flip-sep">:</span>
+            <div class="flip-unit">
+              <div id="flip-ss" class="flip-card">00</div>
+              <span class="flip-unit-lbl">SEC</span>
+            </div>
+          </div>
+          <div id="flip-session-meta" class="session-counter">Counts upward with no limit — log whenever you finish</div>
+        </div>
+
+        <div id="nudge-row" class="nudge-row no-drag">
+          <button type="button" class="nudge-chip" data-delta="-60">-1m</button>
+          <button type="button" class="nudge-chip" data-delta="60">+1m</button>
+          <button type="button" class="nudge-chip" data-delta="300">+5m</button>
+        </div>
+
+        <div class="timer-controls no-drag">
+          <button id="reset-btn" type="button" class="ctrl-btn secondary" title="Reset Timer" aria-label="Reset">
+            <svg class="ico" viewBox="0 0 16 16"><path d="M3.2 7.8a4.8 4.8 0 1 1 1.4 3.4M2.5 4.4v3.6h3.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <button id="start-btn" type="button" class="ctrl-btn primary">Start Focus</button>
+          <button id="skip-btn" type="button" class="ctrl-btn secondary" title="Complete & Log Elapsed Study Time" aria-label="Log session">
+            <svg class="ico" viewBox="0 0 16 16"><path d="M3.2 8.4l3.1 3.1 6.5-6.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+
+        <!-- Video Study Transparent Corner Clock Launcher Card -->
+        <div class="glass-card video-hud-card no-drag">
+          <div class="video-hud-top">
+            <div class="video-hud-info">
+              <div class="video-hud-title">Corner Clock &amp; Dynamic Island</div>
+              <div class="video-hud-sub">Ctrl+Shift+5 Island • Ctrl+Shift+6 Corner • Ctrl+Scroll resizes</div>
+            </div>
+            <div class="video-hud-actions">
+              <div class="corner-mini-grid" role="group" aria-label="Snap corner">
+                <button type="button" class="corner-dot-btn" data-launch-corner="top-left" title="Launch in Top-Left">↖</button>
+                <button type="button" class="corner-dot-btn" data-launch-corner="top-right" title="Launch in Top-Right">↗</button>
+                <button type="button" class="corner-dot-btn" data-launch-corner="bottom-left" title="Launch in Bottom-Left">↙</button>
+                <button type="button" class="corner-dot-btn" data-launch-corner="bottom-right" title="Launch in Bottom-Right">↘</button>
+              </div>
+              <button id="launch-corner-clock-btn" type="button" class="glass-pill-btn primary-soft">Float Clock</button>
+            </div>
+          </div>
+          <div class="hud-quick-sizes">
+            <span class="hud-size-lbl">Clock Size</span>
+            <div id="focus-clock-sizes" class="size-chips-inline"></div>
+          </div>
+        </div>
+
+        <!-- Active Goal + Daily Progress -->
+        <div class="glass-card pinned-goal-card no-drag">
+          <div class="pinned-row">
+            <div class="pinned-meta">
+              <span class="pinned-label">ACTIVE GOAL</span>
+              <span id="pinned-goal-text" class="pinned-text">Select or add a task to pin here</span>
+            </div>
+            <button id="complete-pinned-btn" type="button" class="tiny-action-btn hidden">Done</button>
+          </div>
+          <div class="daily-goal-track" title="Daily study goal progress">
+            <div id="daily-goal-fill" class="daily-goal-fill"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: HOLD & DROP STUDY SHELVES ==================== -->
+      <section id="tab-shelves" class="tab-panel">
+        <div class="shelves-bar no-drag">
+          <div id="shelf-tabs-list" class="shelf-tabs-list"></div>
+          <button id="new-shelf-btn" type="button" class="glass-pill-btn accent-soft" title="Create new study shelf">
+            <svg class="ico-xs" viewBox="0 0 16 16"><path d="M8 3.2v9.6M3.2 8h9.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+            <span>Shelf</span>
+          </button>
+        </div>
+
+        <!-- Hold & Drop Interactive Glass Dropzone -->
+        <div id="shelf-dropzone" class="glass-card shelf-dropzone no-drag">
+          <div class="dropzone-icon">
+            <svg class="ico-lg" viewBox="0 0 24 24"><path d="M12 15V4m0 0l-4 4m4-4l4 4M4 15v2a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="dropzone-text">
+            <strong>Hold &amp; Drop</strong> files, folders, links, or text IN — drag any item OUT to other apps
+          </div>
+          <div class="dropzone-quick-btns">
+            <button id="shelf-add-files-btn" type="button" class="tiny-pill-toggle">+ Files</button>
+            <button id="shelf-add-folder-btn" type="button" class="tiny-pill-toggle">+ Folder</button>
+            <button id="shelf-add-url-btn" type="button" class="tiny-pill-toggle">+ Link</button>
+            <button id="shelf-paste-clip-btn" type="button" class="tiny-pill-toggle">+ Paste Clip</button>
+          </div>
+        </div>
+
+        <!-- Active Shelf Header & One-Click Workspace / Poster Export -->
+        <div class="shelf-actions-bar no-drag">
+          <span id="active-shelf-meta" class="shelf-meta-text">0 items</span>
+          <div class="shelf-actions-right">
+            <button id="shelf-popout-btn" type="button" class="tiny-pill-toggle" title="Open Quick Floating Shelf (Ctrl+Shift+1)">Pop Out</button>
+            <button id="shelf-launch-all-btn" type="button" class="glass-pill-btn primary-soft" title="Open all items in this shelf">Launch All</button>
+            <button id="shelf-export-md-btn" type="button" class="tiny-pill-toggle" title="Export shelf to Markdown">Export .md</button>
+            <button id="shelf-delete-btn" type="button" class="icon-btn-sm danger-icon" title="Delete current shelf" aria-label="Delete shelf">
+              <svg class="ico-xs" viewBox="0 0 16 16"><path d="M3 4.5h10M6 4.5V3h4v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Shelf Items List -->
+        <ul id="shelf-items-list" class="shelf-items-list no-drag"></ul>
+      </section>
+
+      <!-- ==================== TAB 3: AUDIO CONTROL CENTER ==================== -->
+      <section id="tab-audio" class="tab-panel">
+        <div class="subtabs no-drag" role="tablist" aria-label="Audio source">
+          <button type="button" class="subtab active" data-subtab="pc">PC Media</button>
+          <button type="button" class="subtab" data-subtab="local">My Audio</button>
+          <button type="button" class="subtab" data-subtab="ambience">Ambience</button>
+        </div>
+
+        <!-- PC MEDIA & MIXER -->
+        <div id="audio-sub-pc" class="subtab-panel active">
+          <div class="glass-card media-deck-card no-drag">
+            <div class="media-deck-top">
+              <div class="media-source-row">
+                <span id="hub-media-source" class="media-source">PC Media</span>
+                <span id="hub-media-status" class="media-status-label">Idle</span>
+              </div>
+              <button id="refresh-audio-btn" type="button" class="icon-btn-sm" title="Refresh active media & volume" aria-label="Refresh">
+                <svg class="ico-xs" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.3-3.4M13 2.8v2.6h-2.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+            </div>
+
+            <div id="media-sessions-bar" class="session-chips hidden"></div>
+
+            <div class="deck-track-info">
+              <div id="hub-media-title" class="deck-title">No media playing on PC</div>
+              <div id="hub-media-artist" class="deck-artist">Open Spotify, YouTube, Brave, Chrome, or VLC</div>
+            </div>
+
+            <div class="seek-block">
+              <input id="pc-seek-slider" type="range" class="glass-slider" min="0" max="100" step="1" value="0" disabled aria-label="Track position" />
+              <div class="seek-times">
+                <span id="pc-time-cur">0:00</span>
+                <span id="pc-time-dur">0:00</span>
+              </div>
+            </div>
+
+            <div class="deck-transport">
+              <button id="pc-prev-btn" type="button" class="deck-btn" title="Previous" aria-label="Previous">
+                <svg class="ico" viewBox="0 0 16 16"><path d="M3.5 3.5v9M12.5 3.5L5.8 8l6.7 4.5v-9z" fill="currentColor" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/></svg>
+              </button>
+              <button id="pc-rew-btn" type="button" class="deck-btn text-btn" title="Rewind 10s">-10s</button>
+              <button id="pc-play-btn" type="button" class="deck-btn primary-orb" title="Play / Pause" aria-label="Play or pause">
+                <svg class="ico" viewBox="0 0 16 16"><path d="M4.8 3.2L12.8 8l-8 4.8V3.2z" fill="currentColor"/></svg>
+              </button>
+              <button id="pc-fwd-btn" type="button" class="deck-btn text-btn" title="Forward 10s">+10s</button>
+              <button id="pc-next-btn" type="button" class="deck-btn" title="Next" aria-label="Next">
+                <svg class="ico" viewBox="0 0 16 16"><path d="M12.5 3.5v9M3.5 3.5L10.2 8l-6.7 4.5v-9z" fill="currentColor" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="glass-card mixer-card no-drag">
+            <div class="mixer-head">
+              <span class="mixer-label">Windows Audio Mixer</span>
+              <span class="mixer-sub-hint">Live Per-App Control</span>
+            </div>
+            <div class="mixer-row master-row">
+              <button id="master-mute-btn" type="button" class="icon-btn-sm" title="Mute Master Volume" aria-label="Mute master">
+                <svg class="ico-sm" viewBox="0 0 16 16"><path d="M2.5 6.2h2.6l3.4-2.8v9.2L5.1 9.8H2.5V6.2z" fill="currentColor"/><path d="M10.8 5.6a3.5 3.5 0 0 1 0 4.8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+              </button>
+              <span class="mixer-app-name">System Master</span>
+              <input id="master-vol-slider" type="range" class="glass-slider" min="0" max="100" step="1" value="100" aria-label="Master volume" />
+              <span id="master-vol-pct" class="vol-readout">100%</span>
+            </div>
+            <div id="app-mixer-list" class="app-mixer-list"></div>
+          </div>
+        </div>
+
+        <!-- MY LOCAL AUDIO (MULTI-SHELF AUDIO GROUPS & LINKED FOLDERS) -->
+        <div id="audio-sub-local" class="subtab-panel">
+          <div class="audio-groups-bar no-drag">
+            <div id="audio-groups-list" class="shelf-tabs-list"></div>
+            <div class="audio-groups-btns">
+              <button id="link-audio-folder-btn" type="button" class="tiny-pill-toggle accent-pill" title="Link a Windows folder as an audio shelf">+ Folder</button>
+              <button id="new-audio-group-btn" type="button" class="tiny-pill-toggle" title="Create a new custom audio shelf">+ Group</button>
+            </div>
+          </div>
+
+          <div class="glass-card media-deck-card no-drag">
+            <div class="media-deck-top">
+              <div class="media-source-row">
+                <span id="local-group-badge" class="media-source local">Study Playlist</span>
+                <button id="local-loop-btn" type="button" class="tiny-pill-toggle">Loop: All</button>
+              </div>
+              <div class="audio-deck-right-btns">
+                <button id="rescan-audio-folder-btn" type="button" class="icon-btn-sm hidden" title="Rescan linked folder for audio files" aria-label="Rescan folder">
+                  <svg class="ico-xs" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.3-3.4M13 2.8v2.6h-2.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+                <button id="open-audio-folder-btn" type="button" class="icon-btn-sm hidden" title="Open linked folder in Explorer" aria-label="Open folder">
+                  <svg class="ico-xs" viewBox="0 0 16 16"><path d="M9.5 3h3.5v3.5M12.8 3.2L7.5 8.5M12 9.5v3a1 1 0 0 1-1 1H3.5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+                <button id="add-local-audio-btn" type="button" class="glass-pill-btn accent-soft">
+                  <svg class="ico-xs" viewBox="0 0 16 16"><path d="M8 3.2v9.6M3.2 8h9.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+                  <span>+ Files</span>
+                </button>
+                <button id="delete-audio-group-btn" type="button" class="icon-btn-sm danger-icon" title="Delete this audio shelf" aria-label="Delete audio shelf">
+                  <svg class="ico-xs" viewBox="0 0 16 16"><path d="M3 4.5h10M6 4.5V3h4v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+              </div>
+            </div>
+            <div id="local-folder-bar" class="audio-folder-bar hidden"></div>
+            <div class="deck-track-info">
+              <div id="local-track-title" class="deck-title">No local audio loaded</div>
+              <div id="local-track-sub" class="deck-artist">Link a folder or add MP3, WAV, M4A, OGG, FLAC tracks</div>
+            </div>
+            <div class="seek-block">
+              <input id="local-seek-slider" type="range" class="glass-slider" min="0" max="100" step="0.5" value="0" disabled aria-label="Local track position" />
+              <div class="seek-times">
+                <span id="local-time-cur">0:00</span>
+                <span id="local-time-dur">0:00</span>
+              </div>
+            </div>
+            <div class="deck-transport">
+              <button id="local-prev-btn" type="button" class="deck-btn" title="Previous"><svg class="ico" viewBox="0 0 16 16"><path d="M3.5 3.5v9M12.5 3.5L5.8 8l6.7 4.5v-9z" fill="currentColor" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/></svg></button>
+              <button id="local-rew-btn" type="button" class="deck-btn text-btn">-10s</button>
+              <button id="local-play-btn" type="button" class="deck-btn primary-orb" title="Play / Pause"><svg class="ico" viewBox="0 0 16 16"><path d="M4.8 3.2L12.8 8l-8 4.8V3.2z" fill="currentColor"/></svg></button>
+              <button id="local-fwd-btn" type="button" class="deck-btn text-btn">+10s</button>
+              <button id="local-next-btn" type="button" class="deck-btn" title="Next"><svg class="ico" viewBox="0 0 16 16"><path d="M12.5 3.5v9M3.5 3.5L10.2 8l-6.7 4.5v-9z" fill="currentColor" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/></svg></button>
+            </div>
+            <div class="mixer-row local-vol-row">
+              <button id="local-mute-btn" type="button" class="icon-btn-sm" title="Mute"><svg class="ico-sm" viewBox="0 0 16 16"><path d="M2.5 6.2h2.6l3.4-2.8v9.2L5.1 9.8H2.5V6.2z" fill="currentColor"/><path d="M10.8 5.6a3.5 3.5 0 0 1 0 4.8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>
+              <input id="local-vol-slider" type="range" class="glass-slider" min="0" max="100" step="1" value="80" aria-label="Local volume" />
+              <span id="local-vol-pct" class="vol-readout">80%</span>
+            </div>
+          </div>
+          <ul id="local-playlist" class="local-playlist no-drag"></ul>
+        </div>
+
+        <!-- AMBIENCE MIXER -->
+        <div id="audio-sub-ambience" class="subtab-panel">
+          <div class="ambience-head no-drag">
+            <span class="section-hint">Layer offline focus soundscapes or live radio.</span>
+            <button id="ambience-stop-all-btn" type="button" class="tiny-pill-toggle hidden">Stop All</button>
+          </div>
+          <div class="ambience-list no-drag">
+            <div class="glass-card sound-card" data-sound="rain">
+              <div class="sound-head"><div><div class="sound-title">Gentle Rain</div><div class="sound-sub">Offline stereo pink-filtered rainfall</div></div><button type="button" class="sound-toggle" data-sound="rain">Off</button></div>
+              <input type="range" class="glass-slider sound-slider" data-sound="rain" min="0" max="1" step="0.02" value="0.55" />
+            </div>
+            <div class="glass-card sound-card" data-sound="brown">
+              <div class="sound-head"><div><div class="sound-title">Warm Brown Noise</div><div class="sound-sub">Offline deep acoustic focus blanket</div></div><button type="button" class="sound-toggle" data-sound="brown">Off</button></div>
+              <input type="range" class="glass-slider sound-slider" data-sound="brown" min="0" max="1" step="0.02" value="0.45" />
+            </div>
+            <div class="glass-card sound-card" data-sound="ocean">
+              <div class="sound-head"><div><div class="sound-title">Soft Ocean Waves</div><div class="sound-sub">Offline rhythmic coastal swell</div></div><button type="button" class="sound-toggle" data-sound="ocean">Off</button></div>
+              <input type="range" class="glass-slider sound-slider" data-sound="ocean" min="0" max="1" step="0.02" value="0.45" />
+            </div>
+            <div class="glass-card sound-card" data-sound="fire">
+              <div class="sound-head"><div><div class="sound-title">Cozy Fireplace</div><div class="sound-sub">Offline hearth rumble &amp; soft crackle</div></div><button type="button" class="sound-toggle" data-sound="fire">Off</button></div>
+              <input type="range" class="glass-slider sound-slider" data-sound="fire" min="0" max="1" step="0.02" value="0.45" />
+            </div>
+            <div class="glass-card sound-card" data-sound="chill">
+              <div class="sound-head"><div><div class="sound-title">Chill Study Beats</div><div class="sound-sub">SomaFM Groove Salad live stream</div></div><button type="button" class="sound-toggle" data-sound="chill">Off</button></div>
+              <input type="range" class="glass-slider sound-slider" data-sound="chill" min="0" max="1" step="0.02" value="0.45" />
+            </div>
+            <div class="glass-card sound-card" data-sound="space">
+              <div class="sound-head"><div><div class="sound-title">Deep Space Calm</div><div class="sound-sub">SomaFM Drone Zone atmospheric stream</div></div><button type="button" class="sound-toggle" data-sound="space">Off</button></div>
+              <input type="range" class="glass-slider sound-slider" data-sound="space" min="0" max="1" step="0.02" value="0.40" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 4: STEM TOOLS SUITE ==================== -->
+      <section id="tab-tools" class="tab-panel">
+        <!-- Floating Pop-Out Launchers (Keep Timer Running Uninterrupted!) -->
+        <div class="tools-quick-grid no-drag">
+          <button id="tool-shelf-btn" type="button" class="glass-card tool-tile">
+            <div class="tool-tile-head">
+              <span class="tool-tile-badge amber">Shelf</span>
+              <span class="tool-hk-tag">Ctrl+Shift+1</span>
+            </div>
+            <span class="tool-tile-title">Quick Study Shelf</span>
+            <span class="tool-tile-sub">Drag IN/OUT files &amp; clips</span>
+          </button>
+          <button id="tool-minicalc-btn" type="button" class="glass-card tool-tile">
+            <div class="tool-tile-head">
+              <span class="tool-tile-badge cyan">Calc</span>
+              <span class="tool-hk-tag">Ctrl+Shift+2</span>
+            </div>
+            <span class="tool-tile-title">Quick Calculator</span>
+            <span class="tool-tile-sub">Equations, ∫, complex &amp; guide</span>
+          </button>
+          <button id="tool-periodic-btn" type="button" class="glass-card tool-tile">
+            <div class="tool-tile-head">
+              <span class="tool-tile-badge violet">118 Full</span>
+              <span class="tool-hk-tag">Ctrl+Shift+3</span>
+            </div>
+            <span class="tool-tile-title">Periodic Table</span>
+            <span class="tool-tile-sub">Full table, zero scrolling</span>
+          </button>
+          <button id="tool-whiteboard-btn" type="button" class="glass-card tool-tile">
+            <div class="tool-tile-head">
+              <span class="tool-tile-badge mint">Draw</span>
+              <span class="tool-hk-tag">Ctrl+Shift+4</span>
+            </div>
+            <span class="tool-tile-title">Screen Whiteboard</span>
+            <span class="tool-tile-sub">Draw, Control PC &amp; Color Wheel</span>
+          </button>
+        </div>
+
+        <!-- Subtabs: Quick Solver / Study Clips -->
+        <div class="subtabs two-col no-drag">
+          <button type="button" class="tool-subtab active" data-tool-sub="calc">Quick Math</button>
+          <button type="button" class="tool-subtab" data-tool-sub="clips">Study Clips</button>
+        </div>
+
+        <!-- QUICK INLINE SMART SOLVER PANEL -->
+        <div id="tool-sub-calc" class="tool-sub-panel active no-drag">
+          <div class="glass-card calc-card">
+            <div class="calc-top-meta">
+              <div class="calc-meta-left">
+                <button id="calc-angle-btn" type="button" class="tiny-pill-toggle">DEG</button>
+                <button id="calc-guide-btn" type="button" class="tiny-pill-toggle accent-pill" title="Open full equations & syntax guide">? Guide</button>
+                <button id="calc-clear-hist-btn" type="button" class="tiny-pill-toggle" title="Clear calculation history">Clear</button>
+              </div>
+              <div class="calc-const-pills">
+                <button type="button" class="const-chip" data-ins="x^2 - 5x + 6 = 0">EQN</button>
+                <button type="button" class="const-chip" data-ins="int(sin(x),0,pi)">∫dx</button>
+                <button type="button" class="const-chip" data-ins="diff(x^3,2)">d/dx</button>
+                <button type="button" class="const-chip" data-ins="pi">π</button>
+                <button type="button" class="const-chip" data-ins="ans">Ans</button>
+              </div>
+            </div>
+            <form id="calc-comp-form" class="calc-input-row">
+              <input id="calc-comp-input" type="text" placeholder="Expression or equation..." autocomplete="off" />
+              <button type="submit" class="glass-btn primary sm">=</button>
+            </form>
+            <div class="calc-result-bar">
+              <div id="calc-comp-result" class="calc-result-val multi">= 0</div>
+              <button id="calc-copy-btn" type="button" class="tiny-pill-toggle">Copy</button>
+            </div>
+            <div id="calc-history" class="calc-history"></div>
+          </div>
+        </div>
+
+        <!-- MULTI-SLOT STUDY CLIPBOARD -->
+        <div id="tool-sub-clips" class="tool-sub-panel no-drag">
+          <div class="glass-card clips-card">
+            <div class="mixer-head">
+              <span class="mixer-label">Multi-Slot Study Clipboard</span>
+              <button id="capture-clip-slot-btn" type="button" class="glass-pill-btn accent-soft">+ Capture Clipboard</button>
+            </div>
+            <div id="clip-slots-list" class="clip-slots-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 5: TASKS & QUICK NOTES ==================== -->
+      <section id="tab-tasks" class="tab-panel">
+        <div class="subtabs two-col no-drag">
+          <button type="button" class="tn-subtab active" data-tn-sub="tasks">Study Tasks</button>
+          <button type="button" class="tn-subtab" data-tn-sub="notes">Quick Notes</button>
+        </div>
+
+        <div id="tn-sub-tasks" class="tn-sub-panel active">
+          <div class="task-cats-bar no-drag">
+            <div id="task-cats-list" class="shelf-tabs-list"></div>
+            <button id="new-task-cat-btn" type="button" class="tiny-pill-toggle accent-pill" title="Create new task category">+ Category</button>
+          </div>
+
+          <form id="task-form" class="task-form no-drag">
+            <input id="task-input" type="text" placeholder="Add a task..." maxlength="90" autocomplete="off" />
+            <select id="task-cat-select" class="glass-select task-cat-sel" aria-label="Task category"></select>
+            <button type="submit" class="add-btn" aria-label="Add task">
+              <svg class="ico" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            </button>
+          </form>
+
+          <div class="progress-wrap no-drag">
+            <div class="progress-meta">
+              <span id="tasks-filter-label">All Tasks</span>
+              <div class="progress-meta-right">
+                <span id="tasks-progress-text">0 / 0</span>
+                <button id="clear-done-tasks-btn" type="button" class="link-btn hidden">Clear done</button>
+              </div>
+            </div>
+            <div class="progress-track">
+              <div id="tasks-progress-fill" class="progress-fill"></div>
+            </div>
+          </div>
+
+          <ul id="task-list" class="task-list no-drag"></ul>
+        </div>
+
+        <div id="tn-sub-notes" class="tn-sub-panel">
+          <div class="notes-header no-drag">
+            <div class="notes-meta">
+              <span>Quick Notes</span>
+              <span id="notes-count" class="notes-count">0 words</span>
+            </div>
+            <div class="notes-actions">
+              <button id="notes-stamp-btn" type="button" class="tiny-pill-toggle">+ Time</button>
+              <button id="notes-copy-btn" type="button" class="tiny-pill-toggle">Copy</button>
+              <span id="notes-saved" class="notes-saved">Saved</span>
+            </div>
+          </div>
+          <textarea id="scratchpad" class="scratchpad no-drag" placeholder="Write notes..."></textarea>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Glass Footer -->
+    <footer class="footer no-drag">
+      <div class="opacity-control">
+        <label for="opacity-slider">Glass</label>
+        <input id="opacity-slider" type="range" class="glass-slider footer-slider" min="0.52" max="1" step="0.02" value="0.96" />
+      </div>
+      <span class="shortcut-hint" id="footer-mode-hint">Liquid Glass v5.4</span>
+    </footer>
+  </div>
+
+  <!-- =========================================================
+       DIALOG 1: MANUAL & SAVED CUSTOM TIMER
+       ========================================================= -->
+  <dialog id="timer-dialog" class="glass-dialog" closedby="any" aria-labelledby="timer-dialog-title">
+    <div class="dialog-head">
+      <div>
+        <h1 id="timer-dialog-title" class="dialog-title">Manual &amp; Saved Timer</h1>
+        <p class="dialog-sub">Set any duration for right now, or save as a reusable timer chip.</p>
+      </div>
+      <button id="close-timer-dialog-btn" type="button" class="icon-btn-sm" aria-label="Close"><svg class="ico-sm" viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+    </div>
+    <form id="custom-timer-form" class="timer-form">
+      <div class="time-inputs-grid">
+        <label class="time-field"><span>Hours</span><input id="custom-hours" type="number" min="0" max="24" value="0" /></label>
+        <span class="time-colon">:</span>
+        <label class="time-field"><span>Minutes</span><input id="custom-minutes" type="number" min="0" max="59" value="45" autofocus /></label>
+        <span class="time-colon">:</span>
+        <label class="time-field"><span>Seconds</span><input id="custom-seconds" type="number" min="0" max="59" value="0" /></label>
+      </div>
+      <div class="quick-dur-row">
+        <button type="button" class="quick-dur-chip" data-mins="10">10m</button>
+        <button type="button" class="quick-dur-chip" data-mins="20">20m</button>
+        <button type="button" class="quick-dur-chip" data-mins="30">30m</button>
+        <button type="button" class="quick-dur-chip" data-mins="45">45m</button>
+        <button type="button" class="quick-dur-chip" data-mins="60">1h</button>
+        <button type="button" class="quick-dur-chip" data-mins="90">1h 30m</button>
+      </div>
+      <label class="field-group"><span>Label (optional)</span><input id="custom-label" type="text" maxlength="26" placeholder="e.g. Physics Drill, Exam Sim" autocomplete="off" /></label>
+      <div class="mode-radio-row" role="radiogroup">
+        <label class="radio-pill"><input type="radio" name="custom-mode" value="focus" checked /><span>Focus (Logs time)</span></label>
+        <label class="radio-pill"><input type="radio" name="custom-mode" value="break" /><span>Break / Rest</span></label>
+      </div>
+      <div id="custom-timer-error" class="form-error hidden" role="alert"></div>
+      <div class="dialog-foot">
+        <button id="cancel-timer-dialog-btn" type="button" class="glass-btn secondary">Cancel</button>
+        <div class="dialog-foot-right">
+          <button id="apply-manual-timer-btn" type="button" class="glass-btn ghost">Use Once</button>
+          <button id="save-custom-timer-btn" type="submit" class="glass-btn primary">Save &amp; Use</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- =========================================================
+       DIALOG 2: NEW SHELF / ADD URL PROMPT
+       ========================================================= -->
+  <dialog id="shelf-modal-dialog" class="glass-dialog compact-dialog" closedby="any" aria-labelledby="shelf-modal-title">
+    <div class="dialog-head">
+      <h1 id="shelf-modal-title" class="dialog-title">Create Study Shelf</h1>
+      <button id="close-shelf-modal-btn" type="button" class="icon-btn-sm" aria-label="Close"><svg class="ico-sm" viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+    </div>
+    <form id="shelf-modal-form" class="timer-form">
+      <label class="field-group">
+        <span id="shelf-modal-label1">Shelf Name</span>
+        <input id="shelf-modal-input1" type="text" maxlength="40" placeholder="e.g. Physics, ESP32 Project, Poster" autofocus autocomplete="off" />
+      </label>
+      <label id="shelf-modal-field2" class="field-group hidden">
+        <span id="shelf-modal-label2">URL</span>
+        <input id="shelf-modal-input2" type="url" placeholder="https://notebooklm.google.com" autocomplete="off" />
+      </label>
+      <div id="shelf-color-row" class="swatch-row">
+        <button type="button" class="shelf-color-dot active" data-scolor="#38bdf8" style="background:#38bdf8"></button>
+        <button type="button" class="shelf-color-dot" data-scolor="#818cf8" style="background:#818cf8"></button>
+        <button type="button" class="shelf-color-dot" data-scolor="#34d399" style="background:#34d399"></button>
+        <button type="button" class="shelf-color-dot" data-scolor="#fbbf24" style="background:#fbbf24"></button>
+        <button type="button" class="shelf-color-dot" data-scolor="#fb7185" style="background:#fb7185"></button>
+        <button type="button" class="shelf-color-dot" data-scolor="#c084fc" style="background:#c084fc"></button>
+      </div>
+      <div class="dialog-foot close-foot">
+        <button id="cancel-shelf-modal-btn" type="button" class="glass-btn secondary">Cancel</button>
+        <button id="submit-shelf-modal-btn" type="submit" class="glass-btn primary">Create</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- =========================================================
+       DIALOG 3: SETTINGS (THEMES, CLOCK CLARITY, CLICK-TO-RECORD HOTKEYS)
+       ========================================================= -->
+  <dialog id="settings-dialog" class="glass-dialog" closedby="any" aria-labelledby="settings-dialog-title">
+    <div class="dialog-head">
+      <div>
+        <h1 id="settings-dialog-title" class="dialog-title">Liquid Glass &amp; App Settings</h1>
+        <p class="dialog-sub">Themes, corner clock transparency, optional hotkeys, and storage.</p>
+      </div>
+      <button id="close-settings-dialog-btn" type="button" class="icon-btn-sm" aria-label="Close"><svg class="ico-sm" viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+    </div>
+
+    <div class="settings-body">
+      <div class="setting-block">
+        <span class="setting-label">Liquid Glass Theme</span>
+        <div class="theme-grid">
+          <button type="button" class="theme-swatch active" data-theme-choice="obsidian"><span class="swatch-preview swatch-obsidian"></span><span>Obsidian</span></button>
+          <button type="button" class="theme-swatch" data-theme-choice="prism"><span class="swatch-preview swatch-prism"></span><span>Prism</span></button>
+          <button type="button" class="theme-swatch" data-theme-choice="mist"><span class="swatch-preview swatch-mist"></span><span>Clear Mist</span></button>
+          <button type="button" class="theme-swatch" data-theme-choice="emerald"><span class="swatch-preview swatch-emerald"></span><span>Emerald</span></button>
+        </div>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Corner Video Clock Opacity</div>
+          <div class="setting-desc">How transparent the corner clock stays over videos</div>
+        </div>
+        <div class="inline-slider-wrap">
+          <input id="clock-opacity-slider" type="range" class="glass-slider compact-slider" min="0.35" max="1" step="0.03" value="0.78" />
+          <span id="clock-opacity-val" class="vol-readout">78%</span>
+        </div>
+      </div>
+
+      <!-- Dynamic Island & Corner Clock Size Studio (Presets + Custom Saved Sizes) -->
+      <div class="setting-block size-studio-block">
+        <div class="size-studio-head">
+          <span class="setting-label">Dynamic Island Size</span>
+          <span id="island-size-val" class="vol-readout">100%</span>
+        </div>
+        <div class="size-slider-row">
+          <input id="island-scale-slider" type="range" class="glass-slider" min="0.70" max="1.45" step="0.01" value="1" />
+          <button id="save-island-size-btn" type="button" class="tiny-pill-toggle accent-pill" title="Save current Dynamic Island size">+ Save Size</button>
+        </div>
+        <div id="island-size-chips" class="size-chips-wrap"></div>
+      </div>
+
+      <div class="setting-block size-studio-block">
+        <div class="size-studio-head">
+          <span class="setting-label">Corner Video Clock Size</span>
+          <span id="clock-size-val" class="vol-readout">100%</span>
+        </div>
+        <div class="size-slider-row">
+          <input id="clock-scale-slider" type="range" class="glass-slider" min="0.65" max="1.75" step="0.01" value="1" />
+          <button id="save-clock-size-btn" type="button" class="tiny-pill-toggle accent-pill" title="Save current Corner Clock size">+ Save Size</button>
+        </div>
+        <div id="clock-size-chips" class="size-chips-wrap"></div>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Daily Study Goal (minutes)</div>
+          <div class="setting-desc">Tracks your daily progress bar &amp; streak</div>
+        </div>
+        <input id="daily-goal-input" type="number" class="compact-num-input" min="15" max="720" step="15" value="120" />
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Open StudyFlow As</div>
+          <div class="setting-desc">Default window mode on launch</div>
+        </div>
+        <select id="start-mode-select" class="glass-select">
+          <option value="last">Remember Last</option>
+          <option value="compact">Dynamic Island</option>
+          <option value="expanded">Full Study Hub</option>
+          <option value="clock">Corner Video Clock</option>
+        </select>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Close Button Behavior</div>
+          <div class="setting-desc">What happens when clicking X</div>
+        </div>
+        <select id="close-action-select" class="glass-select">
+          <option value="ask">Smart Ask (Recommended)</option>
+          <option value="tray">Hide to System Tray</option>
+          <option value="quit">Quit App Immediately</option>
+        </select>
+      </div>
+
+      <label class="setting-toggle-row">
+        <div>
+          <div class="setting-label">Launch with Windows</div>
+          <div class="setting-desc">Auto-enabled for Setup • Also controllable from System Tray</div>
+        </div>
+        <input id="startup-toggle" type="checkbox" class="glass-switch" />
+      </label>
+
+      <!-- Click-to-Record Global Hotkeys (Defaults: Ctrl+Shift+1..6) -->
+      <div class="setting-block">
+        <span class="setting-label">Global Hotkeys — Click a box, then press keys</span>
+        <div class="hotkeys-grid">
+          <div class="hotkey-row">
+            <span>Quick Study Shelf</span>
+            <div class="hk-ctrl">
+              <button id="hk-shelf" type="button" class="hotkey-recorder" data-hk-key="shelf">Ctrl+Shift+1</button>
+              <button type="button" class="hk-clear-one" data-hk-clear="shelf" title="Clear hotkey">×</button>
+            </div>
+          </div>
+          <div class="hotkey-row">
+            <span>Quick Calculator</span>
+            <div class="hk-ctrl">
+              <button id="hk-calc" type="button" class="hotkey-recorder" data-hk-key="calc">Ctrl+Shift+2</button>
+              <button type="button" class="hk-clear-one" data-hk-clear="calc" title="Clear hotkey">×</button>
+            </div>
+          </div>
+          <div class="hotkey-row">
+            <span>Periodic Table</span>
+            <div class="hk-ctrl">
+              <button id="hk-periodic" type="button" class="hotkey-recorder" data-hk-key="periodic">Ctrl+Shift+3</button>
+              <button type="button" class="hk-clear-one" data-hk-clear="periodic" title="Clear hotkey">×</button>
+            </div>
+          </div>
+          <div class="hotkey-row">
+            <span>Screen Whiteboard</span>
+            <div class="hk-ctrl">
+              <button id="hk-whiteboard" type="button" class="hotkey-recorder" data-hk-key="whiteboard">Ctrl+Shift+4</button>
+              <button type="button" class="hk-clear-one" data-hk-clear="whiteboard" title="Clear hotkey">×</button>
+            </div>
+          </div>
+          <div class="hotkey-row">
+            <span>Dynamic Island Pill</span>
+            <div class="hk-ctrl">
+              <button id="hk-island" type="button" class="hotkey-recorder" data-hk-key="island">Ctrl+Shift+5</button>
+              <button type="button" class="hk-clear-one" data-hk-clear="island" title="Clear hotkey">×</button>
+            </div>
+          </div>
+          <div class="hotkey-row">
+            <span>Corner Video Clock</span>
+            <div class="hk-ctrl">
+              <button id="hk-clock" type="button" class="hotkey-recorder" data-hk-key="clock">Ctrl+Shift+6</button>
+              <button type="button" class="hk-clear-one" data-hk-clear="clock" title="Clear hotkey">×</button>
+            </div>
+          </div>
+        </div>
+        <div class="hotkey-actions">
+          <button id="reset-hotkeys-btn" type="button" class="tiny-pill-toggle">Reset Defaults (1–6)</button>
+          <button id="clear-hotkeys-btn" type="button" class="tiny-pill-toggle">Disable All</button>
+        </div>
+      </div>
+
+      <div class="portable-info-box">
+        <div class="portable-info-head">
+          <span id="portable-badge" class="status-pill on">Portable Mode</span>
+          <div class="notes-actions">
+            <button id="open-captures-dir-btn" type="button" class="link-btn">Captures</button>
+            <button id="open-data-dir-btn" type="button" class="link-btn">Data Folder</button>
+          </div>
+        </div>
+        <div id="portable-path-text" class="portable-path">Loading storage path...</div>
+      </div>
+    </div>
+
+    <div class="dialog-foot">
+      <span class="version-label" id="app-version-label">StudyFlow v5.4</span>
+      <button id="done-settings-btn" type="button" class="glass-btn primary" autofocus>Done</button>
+    </div>
+  </dialog>
+
+  <!-- =========================================================
+       DIALOG 6: SMART CLOSE CONFIRMATION
+       ========================================================= -->
+  <dialog id="close-dialog" class="glass-dialog compact-dialog" closedby="any" aria-labelledby="close-dialog-title">
+    <div class="dialog-head"><h1 id="close-dialog-title" class="dialog-title">Close StudyFlow?</h1></div>
+    <p id="close-dialog-message" class="close-dialog-msg">Keep StudyFlow running in the system tray, or quit completely.</p>
+    <div class="dialog-foot close-foot">
+      <button id="close-cancel-btn" type="button" class="glass-btn secondary">Cancel</button>
+      <button id="close-tray-btn" type="button" class="glass-btn primary" autofocus>Hide to Tray</button>
+      <button id="close-quit-btn" type="button" class="glass-btn danger">Quit App</button>
+    </div>
+  </dialog>
+
+  <div id="toast" class="glass-toast" role="status" aria-live="polite"></div>
+
+  <script src="modules/calculator.js"></script>
+  <script src="renderer.js"></script>
+</body>
+</html>
+

@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:;"
+  />
+  <title>StudyFlow — Quick Calc</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden; background: transparent;
+      font-family: 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+      color: #f8fafc; user-select: none;
+    }
+    .hidden { display: none !important; }
+
+    .shell {
+      width: calc(100% - 20px);
+      height: calc(100% - 20px);
+      margin: 10px;
+      padding: 10px 12px 11px;
+      border-radius: 20px;
+      background: linear-gradient(155deg, rgba(17, 24, 42, 0.95), rgba(8, 12, 24, 0.97));
+      border: 1px solid rgba(255, 255, 255, 0.19);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.19);
+      display: flex; flex-direction: column; gap: 7px;
+      overflow: hidden;
+    }
+    .head {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; height: 24px;
+      -webkit-app-region: drag; cursor: grab;
+    }
+    .badge {
+      padding: 2.5px 9px; border-radius: 999px; font-size: 10px; font-weight: 800; white-space: nowrap;
+      background: rgba(56, 189, 248, 0.18); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.42);
+    }
+    .actions { display: flex; gap: 4px; -webkit-app-region: no-drag; flex-shrink: 0; }
+    .btn {
+      height: 23px; padding: 0 8.5px; border-radius: 999px; white-space: nowrap;
+      -webkit-app-region: no-drag;
+      border: 1px solid rgba(255, 255, 255, 0.15); background: rgba(255, 255, 255, 0.07);
+      color: #e2e8f0; font-size: 10.5px; font-weight: 700; cursor: pointer; font-family: inherit;
+      display: inline-flex; align-items: center; gap: 4px;
+    }
+    .btn:hover { background: rgba(255, 255, 255, 0.16); }
+    .btn.active { background: rgba(56, 189, 248, 0.28); border-color: rgba(56, 189, 248, 0.65); color: #fff; }
+    .btn.guide { background: rgba(129, 140, 248, 0.22); border-color: rgba(129, 140, 248, 0.5); color: #e0e7ff; }
+    .btn.guide:hover { background: rgba(129, 140, 248, 0.36); }
+    .btn.danger:hover { background: rgba(244, 63, 94, 0.3); color: #fff; }
+
+    .form { display: flex; gap: 6px; }
+    .input {
+      flex: 1; height: 36px; padding: 0 12px; border-radius: 11px;
+      border: 1px solid rgba(56, 189, 248, 0.4); background: rgba(5, 9, 20, 0.8); color: #f8fafc;
+      font-family: 'Cascadia Mono', 'Consolas', monospace; font-size: 13.5px; outline: none; user-select: text;
+    }
+    .input:focus { border-color: #38bdf8; box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.22); }
+    .go {
+      width: 44px; border-radius: 11px; border: none; cursor: pointer;
+      background: linear-gradient(135deg, #818cf8, #38bdf8); color: #061022; font-size: 17px; font-weight: 900;
+    }
+    .go:hover { filter: brightness(1.1); }
+
+    .chips { display: flex; gap: 4px; flex-wrap: nowrap; overflow: hidden; }
+    .chip {
+      height: 22px; padding: 0 7.5px; border-radius: 7px; flex-shrink: 0;
+      border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(255, 255, 255, 0.05);
+      color: #cbd5e1; font-size: 11px; font-weight: 700; cursor: pointer;
+      font-family: 'Cascadia Mono', 'Consolas', monospace;
+    }
+    .chip:hover { background: rgba(56, 189, 248, 0.2); color: #fff; border-color: rgba(56, 189, 248, 0.45); }
+
+    .out-wrap {
+      min-height: 54px; max-height: 112px; display: flex; align-items: flex-start; gap: 8px;
+      padding: 8px 10px; border-radius: 11px;
+      background: rgba(15, 23, 42, 0.62); border: 1px solid rgba(255, 255, 255, 0.09);
+      overflow-y: auto;
+    }
+    .out {
+      flex: 1; font-family: 'Cascadia Mono', 'Consolas', monospace; font-size: 12.5px; font-weight: 700;
+      color: #34d399; white-space: pre-wrap; line-height: 1.5; user-select: text; word-break: break-word;
+    }
+    .out.muted { color: #64748b; font-weight: 600; }
+    .out.err { color: #fb7185; }
+
+    /* Full Calculation History Drawer */
+    .hist-panel {
+      flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px;
+      padding: 8px 9px; border-radius: 12px;
+      background: rgba(6, 10, 22, 0.68); border: 1px solid rgba(255, 255, 255, 0.11);
+    }
+    .hist-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    }
+    .hist-title { font-size: 11px; font-weight: 800; color: #cbd5e1; }
+    .hist-list {
+      flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px;
+    }
+    .hist-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 6px 8px; border-radius: 9px; cursor: pointer;
+      background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .hist-row:hover { background: rgba(56, 189, 248, 0.16); border-color: rgba(56, 189, 248, 0.4); }
+    .hist-left { min-width: 0; flex: 1; }
+    .hist-expr {
+      font-family: 'Cascadia Mono', Consolas, monospace; font-size: 11px; color: #94a3b8;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .hist-res {
+      font-family: 'Cascadia Mono', Consolas, monospace; font-size: 12px; font-weight: 700; color: #34d399;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px;
+    }
+    .hist-empty { text-align: center; padding: 24px 8px; font-size: 11.5px; color: #64748b; }
+
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 999px; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="head">
+      <div class="brand">
+        <span class="badge">Quick Calc</span>
+      </div>
+      <div class="actions">
+        <button id="deg-btn" type="button" class="btn" title="Degrees / Radians">DEG</button>
+        <button id="hist-btn" type="button" class="btn" title="Show full history">History</button>
+        <button id="clear-hist-btn" type="button" class="btn danger" title="Clear history">Clear</button>
+        <button id="guide-btn" type="button" class="btn guide" title="Detailed equations & syntax guide">? Guide</button>
+        <button id="copy-btn" type="button" class="btn" title="Copy result">Copy</button>
+        <button id="close-btn" type="button" class="btn danger" title="Close (Esc)">✕</button>
+      </div>
+    </div>
+
+    <form id="calc-form" class="form">
+      <input id="calc-input" type="text" class="input" autocomplete="off" spellcheck="false"
+        placeholder="Expression or equation..." />
+      <button type="submit" class="go" title="Solve (Enter)">=</button>
+    </form>
+
+    <div class="chips">
+      <button type="button" class="chip" data-ins="^">x^y</button>
+      <button type="button" class="chip" data-ins="sqrt(">√</button>
+      <button type="button" class="chip" data-ins="pi">π</button>
+      <button type="button" class="chip" data-ins="sin(">sin</button>
+      <button type="button" class="chip" data-ins="cos(">cos</button>
+      <button type="button" class="chip" data-ins="tan(">tan</button>
+      <button type="button" class="chip" data-ins="ln(">ln</button>
+      <button type="button" class="chip" data-ins="log(">log</button>
+      <button type="button" class="chip" data-ins="int(, 0, 1)" data-caret="4">∫</button>
+      <button type="button" class="chip" data-ins="diff(, 1)" data-caret="5">d/dx</button>
+      <button type="button" class="chip" data-ins="i">i</button>
+      <button type="button" class="chip" data-ins="ans">Ans</button>
+    </div>
+
+    <div class="out-wrap">
+      <div id="calc-out" class="out muted">= 0</div>
+    </div>
+
+    <div id="hist-panel" class="hist-panel hidden">
+      <div class="hist-head">
+        <span id="hist-title" class="hist-title">Calculation History (0)</span>
+        <button id="hist-clear-inner-btn" type="button" class="btn danger">Clear All</button>
+      </div>
+      <div id="hist-list" class="hist-list"></div>
+    </div>
+  </div>
+
+  <script src="modules/calculator.js"></script>
+  <script src="calc-window.js"></script>
+</body>
+</html>

@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="obsidian">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self';"
+  />
+  <title>StudyFlow — Periodic Table (118 Elements)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden; background: transparent;
+      font-family: 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+      color: #f8fafc;
+    }
+
+    .pt-shell {
+      width: calc(100% - 16px);
+      height: calc(100% - 16px);
+      margin: 8px;
+      padding: 8px 10px 8px;
+      border-radius: 20px;
+      background:
+        radial-gradient(280px 120px at 14% 0%, rgba(56, 189, 248, 0.16), transparent 72%),
+        radial-gradient(240px 110px at 88% 100%, rgba(129, 140, 248, 0.11), transparent 72%),
+        linear-gradient(158deg, rgba(14, 20, 38, 0.96), rgba(8, 12, 24, 0.98));
+      border: 1px solid rgba(255, 255, 255, 0.19);
+      box-shadow: 0 16px 38px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      overflow: hidden;
+    }
+
+    /* Compact Header */
+    .pt-header {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      height: 24px; flex-shrink: 0;
+    }
+    .pt-drag {
+      display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; height: 100%;
+      -webkit-app-region: drag; cursor: grab;
+    }
+    .pt-title { font-size: 12.5px; font-weight: 800; letter-spacing: 0.2px; white-space: nowrap; }
+    .pt-badge {
+      padding: 1.5px 6.5px; border-radius: 999px; font-size: 9px; font-weight: 800; white-space: nowrap;
+      background: rgba(56, 189, 248, 0.18); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.36);
+    }
+
+    .pt-controls {
+      display: flex; align-items: center; gap: 5px; -webkit-app-region: no-drag; flex-shrink: 0;
+    }
+    .mode-seg {
+      display: inline-flex; padding: 2px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .mode-btn {
+      height: 18px; padding: 0 7px; border-radius: 999px; border: none; background: transparent;
+      color: #94a3b8; font-size: 9.5px; font-weight: 700; cursor: pointer; font-family: inherit;
+      -webkit-app-region: no-drag; transition: all 0.13s ease;
+    }
+    .mode-btn:hover { color: #e2e8f0; }
+    .mode-btn.active { background: rgba(56, 189, 248, 0.26); color: #fff; }
+
+    .unit-btn {
+      height: 22px; padding: 0 7px; border-radius: 999px; -webkit-app-region: no-drag;
+      border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.07);
+      color: #cbd5e1; font-size: 9.5px; font-weight: 800; cursor: pointer; font-family: inherit;
+    }
+    .unit-btn:hover { background: rgba(56, 189, 248, 0.22); color: #fff; border-color: rgba(56, 189, 248, 0.45); }
+
+    .pt-search {
+      width: 132px; height: 22px; padding: 0 9px; border-radius: 999px; -webkit-app-region: no-drag;
+      border: 1px solid rgba(255, 255, 255, 0.15); background: rgba(6, 10, 22, 0.78);
+      color: #f8fafc; font-size: 10.5px; outline: none; user-select: text;
+    }
+    .pt-search:focus { border-color: #38bdf8; }
+    .pt-search::placeholder { color: #64748b; }
+
+    .close-btn {
+      width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.15);
+      background: rgba(255, 255, 255, 0.07); color: #cbd5e1; font-size: 10.5px; font-weight: 800;
+      cursor: pointer; -webkit-app-region: no-drag;
+    }
+    .close-btn:hover { background: rgba(244, 63, 94, 0.34); color: #fff; }
+
+    /* Compact Symmetric Element Inspector */
+    .inspector-card {
+      padding: 7px 8px 6px; border-radius: 13px; flex-shrink: 0;
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.025));
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      display: flex; flex-direction: column; gap: 5px;
+    }
+    .insp-top {
+      display: flex; align-items: center; gap: 8px;
+    }
+
+    /* Exact 1:1 Square Hero Tile */
+    .el-hero {
+      width: 52px; height: 52px; border-radius: 11px; padding: 3.5px 4.5px;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .el-hero-row {
+      width: 100%; display: flex; justify-content: space-between; align-items: center;
+      font-size: 8px; font-weight: 800; color: rgba(248, 250, 252, 0.85);
+    }
+    .el-hero-blk {
+      padding: 0 3px; border-radius: 3.5px; background: rgba(0, 0, 0, 0.34);
+      font-size: 7.5px; text-transform: lowercase;
+    }
+    .el-hero strong { font-size: 18px; line-height: 1; font-weight: 900; }
+    .el-hero-mass { font-size: 7.5px; color: rgba(226, 232, 240, 0.85); font-family: 'Cascadia Mono', monospace; }
+
+    .el-id-col {
+      width: 122px; flex-shrink: 0; display: flex; flex-direction: column; justify-content: center; gap: 2.5px;
+    }
+    .el-name-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
+    .el-name { font-size: 13px; font-weight: 800; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pin-tag {
+      font-size: 7.5px; font-weight: 800; padding: 1px 4.5px; border-radius: 999px;
+      background: rgba(56, 189, 248, 0.22); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.45);
+      display: none; flex-shrink: 0;
+    }
+    .pin-tag.show { display: inline-block; }
+    .el-badges { display: flex; align-items: center; gap: 3px; min-width: 0; }
+    .mini-chip {
+      font-size: 8px; font-weight: 700; padding: 1px 5px; border-radius: 999px; white-space: nowrap;
+      overflow: hidden; text-overflow: ellipsis; max-width: 82px;
+      background: rgba(255, 255, 255, 0.08); color: #cbd5e1; border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .mini-chip.gas { background: rgba(192, 132, 252, 0.2); color: #e9d5ff; border-color: rgba(192, 132, 252, 0.4); }
+    .mini-chip.liquid { background: rgba(56, 189, 248, 0.22); color: #bae6fd; border-color: rgba(56, 189, 248, 0.45); }
+    .mini-chip.solid { background: rgba(52, 211, 153, 0.16); color: #a7f3d0; border-color: rgba(52, 211, 153, 0.36); }
+    .el-loc { font-size: 8.5px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* Symmetric 4x2 Scientific Properties Grid */
+    .props-grid {
+      flex: 1; min-width: 0;
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 3.5px;
+    }
+    .prop-box {
+      padding: 2.5px 6px; border-radius: 7px;
+      background: rgba(6, 10, 22, 0.56); border: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex; flex-direction: column; justify-content: center; min-width: 0;
+    }
+    .prop-box span {
+      font-size: 7px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.3px; font-weight: 700;
+    }
+    .prop-box strong {
+      font-size: 10px; color: #f8fafc; font-family: 'Cascadia Mono', Consolas, monospace;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 0.5px;
+    }
+
+    /* Config + Uses + Copy Ribbon */
+    .insp-bottom {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding-top: 4px; border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .insp-ribbon-text {
+      flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px;
+      font-size: 9.5px; white-space: nowrap; overflow: hidden;
+    }
+    .cfg-pill {
+      padding: 1px 6px; border-radius: 5.5px; flex-shrink: 0;
+      background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.32);
+      color: #7dd3fc; font-family: 'Cascadia Mono', Consolas, monospace; font-size: 9.5px; font-weight: 700;
+    }
+    .uses-text { color: #cbd5e1; overflow: hidden; text-overflow: ellipsis; }
+    .uses-text b { color: #94a3b8; font-weight: 700; margin-right: 3px; }
+    .copy-pill {
+      height: 19px; padding: 0 8px; border-radius: 999px; flex-shrink: 0;
+      border: 1px solid rgba(56, 189, 248, 0.45); background: rgba(56, 189, 248, 0.18);
+      color: #e0f2fe; font-size: 9px; font-weight: 700; cursor: pointer; font-family: inherit;
+    }
+    .copy-pill:hover { background: rgba(56, 189, 248, 0.34); color: #fff; }
+
+    /* EXACT 1:1 SYMMETRIC SQUARE 18 x 10 GRID (31px x 31px squares!) */
+    .grid-wrap {
+      flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0;
+    }
+    .pt-grid {
+      display: grid;
+      grid-template-columns: repeat(18, 31px);
+      grid-template-rows: repeat(7, 31px) 7px repeat(2, 31px);
+      gap: 2.5px;
+      width: fit-content;
+      height: fit-content;
+    }
+    .pt-cell {
+      width: 31px;
+      height: 31px;
+      aspect-ratio: 1 / 1;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      color: #f8fafc;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      line-height: 1;
+      position: relative;
+      transition: transform 0.1s ease, border-color 0.1s ease, opacity 0.12s ease;
+    }
+    .pt-cell:hover { transform: scale(1.18); z-index: 6; border-color: #ffffff; }
+    .pt-cell.active { border-color: #38bdf8; box-shadow: 0 0 0 1.8px #38bdf8; z-index: 5; }
+    .pt-cell.dim { opacity: 0.16; }
+    .pt-cell .z {
+      position: absolute; top: 2px; left: 3px;
+      font-size: 6.5px; font-weight: 700; color: rgba(226, 232, 240, 0.82);
+    }
+    .pt-cell .sym { font-size: 11px; font-weight: 800; margin-top: 5px; }
+
+    /* Family Colors */
+    .cat-am { background: rgba(244, 63, 94, 0.27); border-color: rgba(244, 63, 94, 0.44); }
+    .cat-ae { background: rgba(251, 146, 60, 0.25); border-color: rgba(251, 146, 60, 0.44); }
+    .cat-tm { background: rgba(56, 189, 248, 0.20); border-color: rgba(56, 189, 248, 0.36); }
+    .cat-pm { background: rgba(52, 211, 153, 0.22); border-color: rgba(52, 211, 153, 0.40); }
+    .cat-mt { background: rgba(45, 212, 191, 0.25); border-color: rgba(45, 212, 191, 0.44); }
+    .cat-nm { background: rgba(129, 140, 248, 0.28); border-color: rgba(129, 140, 248, 0.46); }
+    .cat-hl { background: rgba(250, 204, 21, 0.23); border-color: rgba(250, 204, 21, 0.44); }
+    .cat-ng { background: rgba(192, 132, 252, 0.28); border-color: rgba(192, 132, 252, 0.46); }
+    .cat-ln { background: rgba(244, 114, 182, 0.23); border-color: rgba(244, 114, 182, 0.42); }
+    .cat-ac { background: rgba(167, 139, 250, 0.23); border-color: rgba(167, 139, 250, 0.42); }
+
+    /* Phase Mode Colors */
+    .phase-Solid  { background: rgba(52, 211, 153, 0.22); border-color: rgba(52, 211, 153, 0.42); }
+    .phase-Liquid { background: rgba(56, 189, 248, 0.34); border-color: rgba(56, 189, 248, 0.62); }
+    .phase-Gas    { background: rgba(192, 132, 252, 0.28); border-color: rgba(192, 132, 252, 0.50); }
+
+    /* Block Mode Colors */
+    .blk-s { background: rgba(244, 63, 94, 0.26); border-color: rgba(244, 63, 94, 0.46); }
+    .blk-p { background: rgba(250, 204, 21, 0.23); border-color: rgba(250, 204, 21, 0.44); }
+    .blk-d { background: rgba(56, 189, 248, 0.22); border-color: rgba(56, 189, 248, 0.42); }
+    .blk-f { background: rgba(192, 132, 252, 0.25); border-color: rgba(192, 132, 252, 0.45); }
+
+    .lan-marker {
+      width: 31px; height: 31px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 7px; font-weight: 800; color: #94a3b8;
+      border-radius: 6px; border: 1px dashed rgba(255, 255, 255, 0.16);
+    }
+
+    /* Interactive Filterable Legend */
+    .legend-row {
+      display: flex; align-items: center; justify-content: center; flex-wrap: nowrap; gap: 2px;
+      flex-shrink: 0; overflow: hidden;
+    }
+    .leg-btn {
+      display: inline-flex; align-items: center; gap: 3px;
+      padding: 1.5px 4.5px; border-radius: 999px; border: 1px solid transparent;
+      background: transparent; color: #cbd5e1; font-size: 8.5px; font-weight: 700;
+      cursor: pointer; font-family: inherit; white-space: nowrap;
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+    .leg-btn:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+    .leg-btn.active { background: rgba(56, 189, 248, 0.2); border-color: rgba(56, 189, 248, 0.55); color: #fff; }
+    .leg-dot { width: 6.5px; height: 6.5px; border-radius: 2px; flex-shrink: 0; }
+  </style>
+</head>
+<body>
+  <div class="pt-shell">
+    <div class="pt-header">
+      <div class="pt-drag">
+        <span class="pt-title">Periodic Table</span>
+        <span class="pt-badge">118</span>
+      </div>
+      <div class="pt-controls">
+        <div class="mode-seg" id="color-mode-seg">
+          <button type="button" class="mode-btn active" data-mode="family">Family</button>
+          <button type="button" class="mode-btn" data-mode="phase">Phase</button>
+          <button type="button" class="mode-btn" data-mode="block">Block</button>
+        </div>
+        <button id="temp-unit-btn" type="button" class="unit-btn" title="Toggle Celsius / Kelvin">°C</button>
+        <input id="pt-search" type="search" class="pt-search" placeholder="Search..." autocomplete="off" />
+        <button id="pt-close" type="button" class="close-btn" title="Close (Esc)">✕</button>
+      </div>
+    </div>
+
+    <div class="inspector-card">
+      <div class="insp-top">
+        <div id="el-hero" class="el-hero cat-tm">
+          <div class="el-hero-row"><span id="d-z">29</span><span id="d-blk" class="el-hero-blk">d</span></div>
+          <strong id="d-sym">Cu</strong>
+          <span id="d-mass-mini" class="el-hero-mass">63.546</span>
+        </div>
+        <div class="el-id-col">
+          <div class="el-name-row">
+            <div id="d-name" class="el-name">Copper</div>
+            <span id="d-pin" class="pin-tag">Pinned</span>
+          </div>
+          <div class="el-badges">
+            <span id="d-cat" class="mini-chip">Transition Metal</span>
+            <span id="d-phase" class="mini-chip solid">Solid</span>
+          </div>
+          <div id="d-loc" class="el-loc">P4 • G11 • Ancient</div>
+        </div>
+        <div class="props-grid">
+          <div class="prop-box"><span>Oxidation</span><strong id="d-val">+1, +2</strong></div>
+          <div class="prop-box"><span>Electroneg.</span><strong id="d-en">1.90</strong></div>
+          <div class="prop-box"><span>Ionization</span><strong id="d-ie">746 kJ/mol</strong></div>
+          <div class="prop-box"><span>Radius</span><strong id="d-rad">145 pm</strong></div>
+          <div class="prop-box"><span>Melting</span><strong id="d-mp">1084.6 °C</strong></div>
+          <div class="prop-box"><span>Boiling</span><strong id="d-bp">2562 °C</strong></div>
+          <div class="prop-box"><span>Density</span><strong id="d-den">8.96 g/cm³</strong></div>
+          <div class="prop-box"><span>Shells</span><strong id="d-sh">2-8-18-1</strong></div>
+        </div>
+      </div>
+
+      <div class="insp-bottom">
+        <div class="insp-ribbon-text">
+          <span id="d-cfg" class="cfg-pill">[Ar] 3d<sup>10</sup> 4s<sup>1</sup></span>
+          <span class="uses-text"><b>Uses:</b><span id="d-uses">Electrical wiring, PCB traces, motors, brass &amp; bronze</span></span>
+        </div>
+        <button id="d-copy" type="button" class="copy-pill">Copy</button>
+      </div>
+    </div>
+
+    <div class="grid-wrap">
+      <div id="pt-grid" class="pt-grid"></div>
+    </div>
+
+    <div id="legend-row" class="legend-row"></div>
+  </div>
+
+  <script src="data/stem-data.js"></script>
+  <script src="periodic-window.js"></script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+# Dependencies
+node_modules/
+
+# Build artifacts & caches
+dist/
+.eb-cache/
+
+# Local user data & captures
+StudyFlow-Data/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.log
+.vscode/

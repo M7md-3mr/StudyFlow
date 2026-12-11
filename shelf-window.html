@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:;"
+  />
+  <title>StudyFlow — Quick Shelf</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden; background: transparent;
+      font-family: 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+      color: #f8fafc; user-select: none;
+    }
+    .hidden { display: none !important; }
+
+    .shell {
+      --shelf-accent: #38bdf8;
+      position: relative;
+      width: calc(100% - 16px);
+      height: calc(100% - 16px);
+      margin: 8px;
+      padding: 11px 12px 9px;
+      border-radius: 20px;
+      background:
+        radial-gradient(220px 120px at 14% 0%, color-mix(in srgb, var(--shelf-accent) 22%, transparent), transparent 72%),
+        linear-gradient(160deg, rgba(17, 23, 41, 0.96), rgba(9, 13, 25, 0.98));
+      border: 1px solid rgba(255, 255, 255, 0.17);
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+      display: flex; flex-direction: column; gap: 7px;
+      overflow: hidden;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .shell.drag-over {
+      border-color: var(--shelf-accent);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--shelf-accent) 52%, transparent), 0 14px 34px rgba(0, 0, 0, 0.58);
+    }
+
+    /* Sleek Titlebar */
+    .head {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      height: 24px; flex-shrink: 0;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 7px; flex: 1; min-width: 0; height: 100%;
+      -webkit-app-region: drag; cursor: grab;
+    }
+    .brand-dot {
+      width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+      background: var(--shelf-accent);
+      box-shadow: 0 0 10px var(--shelf-accent);
+    }
+    .brand-title {
+      font-size: 12.5px; font-weight: 800; letter-spacing: 0.15px; color: #f8fafc;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .head-actions {
+      display: flex; align-items: center; gap: 4px; -webkit-app-region: no-drag; flex-shrink: 0;
+    }
+
+    .icon-pill {
+      height: 22px; padding: 0 7.5px; border-radius: 999px; white-space: nowrap;
+      -webkit-app-region: no-drag;
+      border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(255, 255, 255, 0.06);
+      color: #cbd5e1; font-size: 10px; font-weight: 700; cursor: pointer; font-family: inherit;
+      display: inline-flex; align-items: center; justify-content: center; gap: 3px;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+    .icon-pill:hover { background: rgba(255, 255, 255, 0.15); color: #fff; border-color: rgba(255, 255, 255, 0.24); }
+    .icon-pill.accent {
+      background: color-mix(in srgb, var(--shelf-accent) 20%, transparent);
+      border-color: color-mix(in srgb, var(--shelf-accent) 48%, transparent);
+      color: #f8fafc;
+    }
+    .icon-pill.accent:hover {
+      background: color-mix(in srgb, var(--shelf-accent) 34%, transparent);
+    }
+    .icon-pill.sq { width: 22px; padding: 0; font-size: 11px; }
+    .icon-pill.close:hover { background: rgba(244, 63, 94, 0.34); border-color: rgba(244, 63, 94, 0.55); color: #fff; }
+
+    /* Compact Shelf Switcher */
+    .tabs-bar {
+      display: flex; align-items: center; gap: 5px; flex-shrink: 0;
+    }
+    .tabs-scroll {
+      display: flex; gap: 4px; flex: 1; min-width: 0; overflow-x: auto; padding-bottom: 1px;
+    }
+    .tabs-scroll::-webkit-scrollbar { height: 3px; }
+    .shelf-tab {
+      display: inline-flex; align-items: center; gap: 5px;
+      height: 24px; padding: 0 9px; border-radius: 999px; white-space: nowrap; flex-shrink: 0;
+      border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.04);
+      color: #94a3b8; font-size: 10.5px; font-weight: 700; cursor: pointer; font-family: inherit;
+      transition: all 0.14s ease;
+    }
+    .shelf-tab:hover { background: rgba(255, 255, 255, 0.1); color: #e2e8f0; }
+    .shelf-tab.active {
+      border-color: color-mix(in srgb, var(--c, #38bdf8) 64%, transparent);
+      background: color-mix(in srgb, var(--c, #38bdf8) 18%, transparent);
+      color: #f8fafc;
+    }
+    .shelf-tab .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--c, #38bdf8); }
+    .shelf-tab .cnt { opacity: 0.65; font-size: 9.5px; font-weight: 700; }
+
+    /* Inline New Shelf Form */
+    .new-shelf-bar {
+      display: flex; gap: 5px; padding: 4px 6px; border-radius: 10px; flex-shrink: 0;
+      background: rgba(15, 23, 42, 0.85); border: 1px solid color-mix(in srgb, var(--shelf-accent) 45%, transparent);
+    }
+    .new-shelf-bar input {
+      flex: 1; height: 22px; padding: 0 8px; border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(6, 10, 22, 0.85);
+      color: #f8fafc; font-size: 11px; outline: none; user-select: text;
+    }
+
+    /* Slim Search Bar */
+    .search-wrap {
+      position: relative; flex-shrink: 0;
+    }
+    .search-ico {
+      position: absolute; left: 9px; top: 50%; transform: translateY(-50%);
+      font-size: 11px; color: #64748b; pointer-events: none;
+    }
+    .search-inp {
+      width: 100%; height: 28px; padding: 0 10px 0 26px; border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.11); background: rgba(5, 9, 20, 0.65);
+      color: #f8fafc; font-size: 11.5px; outline: none; user-select: text;
+      transition: border-color 0.14s ease, background 0.14s ease;
+    }
+    .search-inp:focus {
+      border-color: color-mix(in srgb, var(--shelf-accent) 68%, transparent);
+      background: rgba(5, 9, 20, 0.85);
+    }
+    .search-inp::placeholder { color: #64748b; }
+
+    /* Compact Sleek Items List */
+    .items-list {
+      list-style: none; flex: 1; min-height: 0; overflow-y: auto;
+      display: flex; flex-direction: column; gap: 4px; padding-right: 2px;
+    }
+    .item-card {
+      display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 11px;
+      border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.04);
+      cursor: pointer; transition: background 0.13s ease, border-color 0.13s ease, transform 0.12s ease;
+    }
+    .item-card:hover { background: rgba(255, 255, 255, 0.09); border-color: rgba(255, 255, 255, 0.18); }
+    .item-card.selected {
+      background: color-mix(in srgb, var(--shelf-accent) 16%, transparent);
+      border-color: color-mix(in srgb, var(--shelf-accent) 55%, transparent);
+    }
+    .grip {
+      color: #475569; font-size: 10px; letter-spacing: -1px; cursor: grab; flex-shrink: 0;
+      transition: color 0.13s ease;
+    }
+    .item-card:hover .grip, .item-card.selected .grip { color: var(--shelf-accent); }
+
+    .ext-badge {
+      min-width: 34px; height: 22px; padding: 0 5px; border-radius: 6px;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 8.5px; font-weight: 800; letter-spacing: 0.35px; flex-shrink: 0;
+      background: rgba(56, 189, 248, 0.18); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .ext-badge.pdf { background: rgba(244, 63, 94, 0.18); color: #fda4af; border-color: rgba(244, 63, 94, 0.38); }
+    .ext-badge.folder { background: rgba(251, 191, 36, 0.18); color: #fcd34d; border-color: rgba(251, 191, 36, 0.38); }
+    .ext-badge.url { background: rgba(52, 211, 153, 0.18); color: #6ee7b7; border-color: rgba(52, 211, 153, 0.38); }
+    .ext-badge.note { background: rgba(192, 132, 252, 0.18); color: #d8b4fe; border-color: rgba(192, 132, 252, 0.38); }
+
+    .item-meta { flex: 1; min-width: 0; }
+    .item-name {
+      font-size: 11.5px; font-weight: 700; color: #f1f5f9;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .item-sub {
+      font-size: 9.5px; color: #94a3b8;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px;
+    }
+
+    .item-actions {
+      display: flex; align-items: center; gap: 3px; flex-shrink: 0;
+      opacity: 0.55; transition: opacity 0.13s ease;
+    }
+    .item-card:hover .item-actions, .item-card.selected .item-actions { opacity: 1; }
+    .mini-act {
+      width: 21px; height: 21px; border-radius: 6px; border: 1px solid transparent;
+      background: rgba(255, 255, 255, 0.06); color: #cbd5e1; cursor: pointer;
+      font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center;
+    }
+    .mini-act:hover { background: rgba(255, 255, 255, 0.18); color: #fff; }
+    .mini-act.del:hover { background: rgba(244, 63, 94, 0.3); color: #fda4af; }
+
+    /* Empty State (Acts as sleek drop area when empty) */
+    .empty {
+      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+      text-align: center; padding: 28px 14px; border-radius: 13px;
+      border: 1px dashed rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.02);
+      color: #64748b; font-size: 11px;
+    }
+    .empty strong { color: #cbd5e1; font-size: 12px; }
+
+    /* Drag-Over Glass Overlay */
+    .drop-overlay {
+      position: absolute; inset: 8px; border-radius: 14px; z-index: 20;
+      background: rgba(9, 14, 28, 0.86);
+      border: 1.5px dashed var(--shelf-accent);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+      opacity: 0; pointer-events: none; transition: opacity 0.14s ease;
+    }
+    .shell.drag-over .drop-overlay { opacity: 1; }
+    .drop-overlay-title { font-size: 13px; font-weight: 800; color: #f8fafc; }
+    .drop-overlay-sub { font-size: 10.5px; color: #94a3b8; }
+
+    /* Ultra-Slim Footer */
+    .foot {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 9.5px; color: #64748b; padding-top: 3px; flex-shrink: 0;
+      border-top: 1px solid rgba(255, 255, 255, 0.07);
+    }
+    #status-msg { color: #94a3b8; font-weight: 600; }
+    #status-msg.live { color: #34d399; }
+
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.3); border-radius: 999px; }
+  </style>
+</head>
+<body>
+  <div id="shell" class="shell">
+    <div class="head">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span class="brand-title">Study Shelf</span>
+      </div>
+      <div class="head-actions">
+        <button id="add-files-btn" type="button" class="icon-pill" title="Add files">+File</button>
+        <button id="add-folder-btn" type="button" class="icon-pill" title="Pin folder">+Dir</button>
+        <button id="paste-clip-btn" type="button" class="icon-pill" title="Paste clipboard link or text">Paste</button>
+        <button id="launch-all-btn" type="button" class="icon-pill accent sq" title="Launch all items in this shelf">▶</button>
+        <button id="close-btn" type="button" class="icon-pill sq close" title="Close (Esc)">✕</button>
+      </div>
+    </div>
+
+    <div class="tabs-bar">
+      <div id="shelf-tabs" class="tabs-scroll"></div>
+      <button id="toggle-new-shelf-btn" type="button" class="icon-pill sq" title="Create new shelf">+</button>
+    </div>
+
+    <form id="new-shelf-form" class="new-shelf-bar hidden">
+      <input id="new-shelf-input" type="text" maxlength="28" placeholder="New shelf name..." autocomplete="off" />
+      <button type="submit" class="icon-pill accent">Add</button>
+      <button id="cancel-new-shelf-btn" type="button" class="icon-pill">✕</button>
+    </form>
+
+    <div class="search-wrap">
+      <span class="search-ico">⌕</span>
+      <input id="search-input" type="search" class="search-inp" placeholder="Filter..." autocomplete="off" />
+    </div>
+
+    <ul id="items-list" class="items-list"></ul>
+
+    <div class="foot">
+      <span id="item-count">0 items</span>
+      <span id="status-msg">Drag IN/OUT • Esc</span>
+    </div>
+
+    <div class="drop-overlay">
+      <div id="drop-overlay-title" class="drop-overlay-title">Drop to pin to Shelf</div>
+      <div class="drop-overlay-sub">Files, folders, URLs, or text snippets</div>
+    </div>
+  </div>
+
+  <script src="shelf-window.js"></script>
+</body>
+</html>

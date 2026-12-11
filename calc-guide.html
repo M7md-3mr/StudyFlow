@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:;"
+  />
+  <title>StudyFlow — Complete Calculator &amp; Equations Guide</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden; background: transparent;
+      font-family: 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+      color: #f8fafc; user-select: none;
+    }
+    .shell {
+      width: calc(100% - 16px);
+      height: calc(100% - 16px);
+      margin: 8px;
+      padding: 12px 14px 10px;
+      border-radius: 20px;
+      background:
+        radial-gradient(280px 120px at 14% 0%, rgba(129, 140, 248, 0.16), transparent 72%),
+        linear-gradient(155deg, rgba(16, 22, 40, 0.96), rgba(8, 12, 24, 0.98));
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+      display: flex; flex-direction: column; gap: 8px;
+      overflow: hidden;
+    }
+    .head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      flex-shrink: 0;
+    }
+    .head-left {
+      display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; height: 26px;
+      -webkit-app-region: drag; cursor: grab;
+    }
+    .badge {
+      padding: 2.5px 9px; border-radius: 999px; font-size: 10px; font-weight: 800; white-space: nowrap; flex-shrink: 0;
+      background: rgba(129, 140, 248, 0.22); color: #c7d2fe; border: 1px solid rgba(129, 140, 248, 0.5);
+    }
+    h1 { font-size: 14px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .head-right { display: flex; align-items: center; gap: 6px; -webkit-app-region: no-drag; flex-shrink: 0; }
+    .search-inp {
+      width: 185px; height: 26px; padding: 0 10px; border-radius: 999px; -webkit-app-region: no-drag;
+      border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(5, 9, 20, 0.78);
+      color: #f8fafc; font-size: 11px; outline: none; user-select: text;
+    }
+    .search-inp:focus { border-color: #38bdf8; }
+    .close-btn {
+      width: 26px; height: 26px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.16);
+      -webkit-app-region: no-drag;
+      background: rgba(255,255,255,0.08); color: #e2e8f0; cursor: pointer; font-weight: 800; font-size: 11px;
+    }
+    .close-btn:hover { background: rgba(244, 63, 94, 0.34); color: #fff; }
+
+    .nav-pills { display: flex; flex-wrap: nowrap; gap: 4px; flex-shrink: 0; }
+    .nav-pill {
+      padding: 3.5px 8.5px; border-radius: 999px; font-size: 10px; font-weight: 700; cursor: pointer;
+      white-space: nowrap; flex-shrink: 0;
+      border: 1px solid rgba(255,255,255,0.13); background: rgba(255,255,255,0.05); color: #94a3b8;
+      font-family: inherit;
+    }
+    .nav-pill:hover, .nav-pill.active {
+      background: rgba(56, 189, 248, 0.22); border-color: rgba(56, 189, 248, 0.55); color: #fff;
+    }
+
+    .body {
+      flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px;
+      padding-right: 4px;
+    }
+    .section {
+      padding: 11px 12px; border-radius: 14px;
+      background: rgba(255, 255, 255, 0.042); border: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex; flex-direction: column; gap: 7px;
+    }
+    .section.hidden { display: none; }
+    .sec-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .sec-title { font-size: 12.5px; font-weight: 800; color: #38bdf8; }
+    .sec-tag {
+      font-size: 9px; font-weight: 800; padding: 2px 7.5px; border-radius: 999px; white-space: nowrap;
+      background: rgba(52, 211, 153, 0.16); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.36);
+    }
+    .sec-desc { font-size: 11px; color: #cbd5e1; line-height: 1.5; }
+    code {
+      font-family: 'Cascadia Mono', Consolas, monospace; font-size: 10.5px;
+      padding: 0.5px 4.5px; border-radius: 5px;
+      background: rgba(56, 189, 248, 0.12); color: #bae6fd;
+    }
+    .sec-tip {
+      font-size: 10.5px; color: #fde68a; background: rgba(251, 191, 36, 0.09);
+      border: 1px solid rgba(251, 191, 36, 0.26); border-radius: 9px; padding: 6px 9px; line-height: 1.45;
+    }
+
+    /* Quick Function / Syntax Cards */
+    .ref-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px;
+    }
+    .ref-card {
+      padding: 6px 8px; border-radius: 9px;
+      background: rgba(6, 10, 22, 0.62); border: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex; flex-direction: column; gap: 2px;
+    }
+    .ref-card-title { font-size: 10px; font-weight: 800; color: #a5b4fc; text-transform: uppercase; letter-spacing: 0.3px; }
+    .ref-card-body { font-family: 'Cascadia Mono', Consolas, monospace; font-size: 10.5px; color: #e2e8f0; line-height: 1.45; }
+    .ref-card-note { font-size: 10px; color: #94a3b8; }
+
+    /* Precedence Ladder */
+    .prec-row {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
+      padding: 6px 8px; border-radius: 9px;
+      background: rgba(6, 10, 22, 0.62); border: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 10.5px; color: #cbd5e1;
+    }
+    .prec-step {
+      padding: 2px 7px; border-radius: 6px; font-family: 'Cascadia Mono', Consolas, monospace;
+      font-size: 10px; font-weight: 700; background: rgba(129, 140, 248, 0.16); color: #e0e7ff;
+      border: 1px solid rgba(129, 140, 248, 0.3);
+    }
+    .prec-arr { color: #64748b; font-weight: 800; }
+
+    /* Interactive Example Rows */
+    .ex-grid { display: flex; flex-direction: column; gap: 4.5px; }
+    .ex-row {
+      display: grid; grid-template-columns: 1.15fr 1fr auto; align-items: center; gap: 7px;
+      padding: 6px 8px; border-radius: 9px;
+      background: rgba(6, 10, 22, 0.66); border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .ex-code {
+      font-family: 'Cascadia Mono', Consolas, monospace; font-size: 11px; font-weight: 700;
+      color: #f8fafc; user-select: text; word-break: break-word;
+    }
+    .ex-desc { font-size: 10.5px; color: #94a3b8; line-height: 1.35; }
+    .ex-desc strong { color: #34d399; font-family: 'Cascadia Mono', Consolas, monospace; }
+    .ex-btns { display: flex; align-items: center; gap: 4px; }
+    .try-btn, .cpy-btn {
+      height: 22px; padding: 0 8px; border-radius: 7px; cursor: pointer; font-family: inherit;
+      font-size: 10px; font-weight: 700; white-space: nowrap;
+    }
+    .try-btn {
+      border: 1px solid rgba(56, 189, 248, 0.45); background: rgba(56, 189, 248, 0.18); color: #e0f2fe;
+    }
+    .try-btn:hover { background: rgba(56, 189, 248, 0.34); color: #fff; }
+    .cpy-btn {
+      border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(255, 255, 255, 0.06); color: #cbd5e1;
+    }
+    .cpy-btn:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
+
+    /* Constants Table */
+    .const-table {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 4.5px;
+    }
+    .const-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 5.5px 8px; border-radius: 8px; background: rgba(6, 10, 22, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.08); font-size: 10.5px; cursor: pointer;
+      transition: border-color 0.13s ease, background 0.13s ease;
+    }
+    .const-item:hover { border-color: rgba(56, 189, 248, 0.45); background: rgba(56, 189, 248, 0.1); }
+    .const-sym { font-family: 'Cascadia Mono', Consolas, monospace; font-weight: 800; color: #38bdf8; }
+    .const-name { color: #94a3b8; font-size: 10px; flex: 1; margin-left: 4px; }
+    .const-val { font-family: 'Cascadia Mono', Consolas, monospace; font-size: 10px; color: #34d399; }
+
+    .foot {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 10px; color: #94a3b8; padding-top: 4px; flex-shrink: 0;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    ::-webkit-scrollbar { width: 5px; height: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 999px; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="head">
+      <div class="head-left">
+        <span class="badge">Full Guide</span>
+        <h1>Calculator &amp; Equations Guide</h1>
+      </div>
+      <div class="head-right">
+        <input id="guide-search" type="search" class="search-inp" placeholder="Search syntax, fn, constant..." autocomplete="off" />
+        <button id="guide-close" type="button" class="close-btn" title="Close (Esc)">✕</button>
+      </div>
+    </div>
+
+    <div class="nav-pills" id="nav-pills">
+      <button type="button" class="nav-pill active" data-cat="all">All</button>
+      <button type="button" class="nav-pill" data-cat="equations">Equations (=)</button>
+      <button type="button" class="nav-pill" data-cat="calculus">Calculus</button>
+      <button type="button" class="nav-pill" data-cat="complex">Complex</button>
+      <button type="button" class="nav-pill" data-cat="functions">28 Functions</button>
+      <button type="button" class="nav-pill" data-cat="constants">Constants</button>
+      <button type="button" class="nav-pill" data-cat="basics">Operators</button>
+      <button type="button" class="nav-pill" data-cat="shortcuts">Shortcuts</button>
+    </div>
+
+    <div class="body" id="guide-body">
+      <!-- 1. EQUATIONS -->
+      <section class="section" data-cat="equations">
+        <div class="sec-head">
+          <span class="sec-title">1. Smart Equation Solver (Linear, Quadratic, Cubic &amp; Nonlinear)</span>
+          <span class="sec-tag">Variable x + one "="</span>
+        </div>
+        <p class="sec-desc">
+          Write any equation using lowercase <code>x</code> and a single <code>=</code> sign with terms on either side.
+          <strong>Linear, Quadratic, and Cubic</strong> equations are detected and solved <strong>analytically (exact)</strong> — returning real or complex conjugate roots, discriminant (<code>Δ</code>), and quadratic parabola vertex.
+          Higher-degree polynomials, trig, exponential, and logarithmic equations are solved automatically via multi-start Newton-Raphson across <code>[-100, 100]</code>.
+        </p>
+        <div class="ex-grid">
+          <div class="ex-row">
+            <span class="ex-code">2x + 7 = 15</span>
+            <span class="ex-desc">Linear equation → <strong>x = 4</strong></span>
+            <div class="ex-btns"><button type="button" class="cpy-btn" data-copy="2x + 7 = 15">Copy</button><button type="button" class="try-btn" data-try="2x + 7 = 15">Try →</button></div>
+          </div>
+          <div class="ex-row">
+            <span class="ex-code">x^2 - 5x + 6 = 0</span>
+            <span class="ex-desc">Quadratic (roots + Δ + vertex) → <strong>x₁=3, x₂=2</strong></span>
+            <div class="ex-btns"><button type="button" class="cpy-btn" data-copy="x^2 - 5x + 6 = 0">Copy</button><button type="button" class="try-btn" data-try="x^2 - 5x + 6 = 0">Try →</button></div>
+          </div>
+          <div class="ex-row">
+            <span class="ex-code">x^2 + 2x + 5 = 0</span>
+            <span class="ex-desc">Quadratic with complex roots → <strong>-1 ± 2i</strong></span>
+            <div class="ex-btns"><button type="button" class="cpy-btn" data-copy="x^2 + 2x + 5 = 0">Copy</button><button type="button" class="try-btn" data-try="x^2 + 2x + 5 = 0">Try →</button></div>
+          </div>
+          <div class="ex-row">
+            <span class="ex-code">3x^2 + 2 = 5x + 4</span>
+            <span class="ex-desc">Terms on both sides moved automatically</span>
+            <div class="ex-btns"><button type="button" class="cpy-btn" data-copy="3x^2 + 2 = 5x + 4">Copy</button><button type="button" class="try-btn" data-try="3x^2 + 2 = 5x + 4">Try →</button></div>
+          </div>
+          <div class="ex-row">
+            <span class="ex-code">x^3 - 6x^2 + 11x - 6 = 0</span>
+            <span class="ex-desc">Cubic exact (3 real roots) → <strong>1, 2, 3</strong></span>
+            <div class="ex-btns"><button type="button" class="cpy-btn" data-copy="x^3 - 6x^2 + 11x - 6 = 0">Copy</button><button type="button" class="try-btn" data-try="x^3 - 6x^2 + 11x - 6 = 0">Try →</button></div>
+          </div>
+          <div class="ex-row">
+            <span class="ex-code">x^3 - 1 = 0</span>
+            <span class="ex-desc">Cubic with complex roots → <strong>1, -0.5 ± 0.866i</strong></span>
+            <div class="ex-btns"><button type="button" class="cpy-btn" data-copy="x^3 - 1 = 0">Copy</button><button type="button" class="try-btn" data-try="x^3 - 1 = 0">Try →</button></div>
+          </div>
+          <div class="ex-row">
+            <span class="ex-code">x^4 - 5x^2 + 4 = 0</span>
+            <span class="ex-desc">Quartic (all 4 real roots) → <strong>±1, ±2</strong></span>
+            <div class="ex-btns"><button type="button" class="cpy-btn" data-copy="x^4 - 5x^2 + 4 = 0">Copy</button><button type="button" class="try-btn" data-try="x^4 - 5x^2 + 4 = 0">Try →</button></div>
+          </div>
+          <div class="ex-row">
+            <span class="ex-code">e^x - 3x = 2</span>
+            <span class="ex-desc">Exponential transcendental roots → <strong>-0.4552, 2.1254</strong></span>
+            <div class="ex-btns"><button type="button" class="cpy-btn" data-copy="e^x - 3x = 2">Copy</button><button type="button" class="try-btn" data-try="e^x - 3x = 2">Try →</button></div>
+          </div>
+          <div class="ex-row">
+            <span class="ex-code">ln(x) + x = 2</span>
+            <span class="ex-desc">Logarithmic equation → <strong>x ≈ 1.5571</strong></span>
+            <div class="ex-btns"><button type="button" class="cpy-btn" data-copy="ln(x) + x = 2">Copy</button><button type="button" class="try-btn" data-try="ln(x) + x = 2">Try →</button></div>
+          </div>
+          <div class="ex-row">
+            <span class="ex-code">sin(x) = 0.5</span>
+            <span class="ex-desc">Trig equation (follows DEG / RAD toggle) → <strong>30°</strong></span>
+            <div class="ex-btns"><button type="button" class="cpy-btn" data-copy="sin(x) = 0.5">Copy</button><button type="button" class="try-btn" data-try="sin(x) = 0.5">Try →</button></div>
+          </div>
+        </div>
+        <div class="sec-tip">
+          Tips: Always use lowercase <code>x</code> as the unknown. Implicit multiplication like <code>3x^2</code>, <code>2(x-1)</code>, and <code>2sin(x)</code> works automatically. Identities (<code>2x+1 = 2x+1</code>) report "All real numbers"; contradictions (<code>x+1 = x+2</code>) report "No solution".
+        </div>
+      </section>
+
+      <!-- 2. CALCULUS -->
+      <section class="section" data-cat="calculus">
+        <div class="sec-head">
+          <span class="sec-title">2. Calculus — Definite Integrals &amp; Numerical Derivatives</span>
+          <span class="sec-tag">Always Radians</span>
+        </div>
+        <p class="sec-desc">
+          <strong>Definite Integral:</strong> <code>int(f(x), a, b)</code> evaluates ∫<sub>a</sub><sup>b</sup> f(x) dx using 400-panel Simpson's Rule.<br/>
+          <strong>Derivative:</strong> <code>diff(f(x), x0)</code> computes f′(x₀) using a high-accuracy 5-point finite-difference stencil.<br/>
+          Bounds <code>a</code>, <code>b</code>, and <code>x0</code> accept full math expressions like <code>pi/2</code>, <code>-pi</code>, or <code>ln(2)</code>.
+        </p>
+        <div class="ex-grid">
+          <div class="ex-row">
+            <span class="ex-code">int(cos(x), 0, pi/2)</span>
+            <span class="ex-desc">Definite trig integral → <strong>1</strong></span>
+            <div class="ex-btns"><button type="button" class="cpy-btn" data-copy="int(cos(x), 0, pi/2)">Copy</button><button type="button" class="try-btn" data-try="int(cos(x), 0, pi/2)">Try →</button></div>
+          </div>
+          <div class="ex-row">
+            <span class="ex-code">int(x^2 + 3x, 0, 4)</span>
+            <span class="ex-desc">Polynomial integral → <strong>45.33333333</strong></span>
+            <div class="ex-btns"><button type="button" class="cpy-btn" data-copy="int(x^2 + 3x, 0, 4)">Copy</button><button type="button" class="try-btn" data-try="int(x^2 + 3x, 0, 4)">Try →</button></div>
+          </div>
+          <div class="ex-row">
+            <span class="ex-code">int(e^(-x^2), 0, 1)</span>
+            <span class="ex-desc">Gaussian integral (error function) → <strong>0.7468241328</strong></span>
+            <div class="ex-btns"><button type="button" class="cpy-btn" data-copy="int(e^(-x^2), 0, 1)">Copy</button><button type="button" class="try-btn" data-try="int(e^(-x^2), 0, 1)">Try →</button></div>
+          </div>
+          <div class="ex-row">
+            <span class="ex-code">int(1/(1+x^2), 0, 1)</span>
+            <span class="ex-desc">Rational integral (π/4) → <strong>0.7853981634</strong></span>
+            <div class="ex-btns"><button type="button" class="cpy-btn" data-copy="int(1/(1+x^2), 0, 1)">Copy</button><button type="button" class="try-btn" data-try="int(1/(1+x^2), 0, 1)">Try →</button></div>
+          </div>
+          <div class="ex-row">
+            <span class="ex-code">diff(x^3, 2)</span>
+            <span class="ex-desc">Power rule d/dx(x³) at x = 2 → <strong>12</strong></span>
+            <div class="ex-btns"><button type="button" class="cpy-btn" data-copy="diff(x^3, 2)">Copy</button><button type="button" class="try-btn" data-try="diff(x^3, 2)">Try →</button></div>
+          </div>
+          <div class="ex-row">
+            <span class="ex-code">diff(sin(x), pi/3)</span>
+            <span class="ex-desc">Trig derivative cos(π/3) → <strong>0.5</strong></span>
+            <div class="ex-btns"><button type="button" class="cpy-btn" data-copy="diff(sin(x), pi/3)">Copy</button><button type="button" class="try-btn" data-try="diff(sin(x), pi/3)">Try →</button></div>
+          </div>
+          <div class="ex-row">
+            <span class="ex-code">diff(ln(x^2 + 1), 1)</span>
+            <span class="ex-desc">Chain rule derivative at x = 1 → <strong>1</strong></span>
+            <div class="ex-btns"><button type="button" class="cpy-btn" data-copy="diff(ln(x^2 + 1), 1)">Copy</button><button type="button" class="try-btn" data-try="diff(ln(x^2 + 1), 1)">Try →</button></div>
+          </div>
+          <div class="ex-row">
+            <span class="ex-code">diff(x * e^x, 0)</span>
+            <span class="ex-desc">Product rule derivative at x = 0 → <strong>1</strong></span>
+            <div class="ex-btns"><button type="button" class="cpy-btn" data-copy="diff(x * e^x, 0)">Copy</button><button type="button" class="try-btn" data-try="diff(x * e^x, 0)">Try →</button></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. COMPLEX NUMBERS -->
+      <section class="section" data-cat="complex">
+        <div class="sec-head">
+          <span class="sec-title">3. Complex Numbers &amp; AC Phasors (Rectangular, Polar &amp; Conjugate)</span>
+          <span class="sec-tag">Use i or j</span>
+        </div>
+        <p class="sec-desc">
+          Any expression containing standalone <code>i</code> (mathematics) or <code>j</code> (electrical engineering) automatically switches to the Complex Engine.
+          Supports <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, complex powers <code>^</code>, parentheses, <code>pi</code>, and <code>e</code>.
+          Prints all 3 forms at once: <strong>Rect</strong> (<code>a + bi</code>), <strong>Polar</strong> (<code>r ∠ θ°</code>), and <strong>Conj</strong> (<code>a - bi</code>).
+        </p>
+        <div class="ex-grid">
+          <div class="ex-row">
+            <span class="ex-code">(3+4i)*(1-2i)</span>
+            <span class="ex-desc">Multiplication → <strong>11 - 2i</strong> &amp; Polar</span>
+            <div class="ex-btns"><button type="button" class="cpy-btn" data-copy="(3+4i)*(1-2i)">Copy</button><button type="button" class="try-btn" data-try="(3+4i)*(1-2i)">Try →</button></div>
+          </div>
+          <div class="ex-row">
+            <span class="ex-code">(10+5j)/(2-j)</span>
+            <span class="ex-desc">AC impedance division → <strong>3 + 4i (5 ∠ 53.13°)</strong></span>
+            <div class="ex-btns"><button type="button" class="cpy-btn" data-copy="(10+5j)/(2-j)">Copy</button><button type="button" class="try-btn" data-try="(10+5j)/(2-j)">Try →</button></div>
+          </div>
+          <div class="ex-row">
+            <span class="ex-code">(1+i)^4</span>
+            <span class="ex-desc">Complex power → <strong>-4</strong></span>
+            <div class="ex-btns"><button type="button" class="cpy-btn" data-copy="(1+i)^4">Copy</button><button type="button" class="try-btn" data-try="(1+i)^4">Try →</button></div>
+          </div>
+          <div class="ex-row">
+            <span class="ex-code">e^(i*pi) + 1</span>
+            <span class="ex-desc">Euler's identity → <strong>0</strong></span>
+            <div class="ex-btns"><button type="button" class="cpy-btn" data-copy="e^(i*pi) + 1">Copy</button><button type="button" class="try-btn" data-try="e^(i*pi) + 1">Try →</button></div>
+          </div>
+          <div class="ex-row">
+            <span class="ex-code">i^i</span>
+            <span class="ex-desc">Imaginary exponent (e<sup>−π/2</sup>) → <strong>0.2078795764</strong></span>
+            <div class="ex-btns"><button type="button" class="cpy-btn" data-copy="i^i">Copy</button><button type="button" class="try-btn" data-try="i^i">Try →</button></div>
+          </div>
+          <div class="ex-row">
+            <span class="ex-code">5 * e^(i*pi/3)</span>
+            <span class="ex-desc">Polar to rectangular → <strong>2.5 + 4.3301i (5 ∠ 60°)</strong></span>
+            <div class="ex-btns"><button type="button" class="cpy-btn" data-copy="5 * e^(i*pi/3)">Copy</button><button type="button" class="try-btn" data-try="5 * e^(i*pi/3)">Try →</button></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. ALL 28 FUNCTIONS -->
+      <section class="section" data-cat="functions">
+        <div class="sec-head">
+          <span class="sec-title">4. All 28 Built-in Scientific, Trig, Log &amp; Number Functions</span>
+          <span class="sec-tag">20 Single + 8 Multi-Arg</span>
+        </div>
+        <div class="ref-grid">
+          <div class="ref-card">
+            <div class="ref-card-title">Trigonometry (DEG / RAD)</div>
+            <div class="ref-card-body">sin(x), cos(x), tan(x), asin(x), acos(x), atan(x)</div>
+            <div class="ref-card-note">Respects the DEG / RAD button in the header</div>
+          </div>
+          <div class="ref-card">
+            <div class="ref-card-title">Hyperbolic</div>
+            <div class="ref-card-body">sinh(x), cosh(x), tanh(x)</div>
+            <div class="ref-card-note">Standard real hyperbolic functions</div>
+          </div>
+          <div class="ref-card">
+            <div class="ref-card-title">Logarithms &amp; Exponentials</div>
+            <div class="ref-card-body">ln(x), log(x), log10(x), log2(x), logb(x, b), exp(x)</div>
+            <div class="ref-card-note">ln = base e, log = base 10, logb = custom base b</div>
+          </div>
+          <div class="ref-card">
+            <div class="ref-card-title">Roots, Power &amp; Magnitude</div>
+            <div class="ref-card-body">sqrt(x), cbrt(x), pow(a, b), abs(x)</div>
+            <div class="ref-card-note">Cube root cbrt handles negative values cleanly</div>
+          </div>
+          <div class="ref-card">
+            <div class="ref-card-title">Combinatorics &amp; Integers</div>
+            <div class="ref-card-body">n!, ncr(n, r), npr(n, r), gcd(a, b), mod(a, b)</div>
+            <div class="ref-card-note">Factorial supports integers 0..170; mod is always positive</div>
+          </div>
+          <div class="ref-card">
+            <div class="ref-card-title">Rounding &amp; Bounds</div>
+            <div class="ref-card-body">floor(x), ceil(x), round(x), min(a, b, ...), max(a, b, ...)</div>
+            <div class="ref-card-note">min() and max() accept any number of arguments</div>
+          </div>
+        </div>
+        <div class="ex-grid">
+          <div class="ex-row">
+            <span class="ex-code">sin(30) + cos(60) + asin(0.5)</span>
+            <span class="ex-desc">Trig &amp; inverse trig in DEG → <strong>31</strong></span>
+            <div class="ex-btns"><button type="button" class="cpy-btn" data-copy="sin(30) + cos(60) + asin(0.5)">Copy</button><button type="button" class="try-btn" data-try="sin(30) + cos(60) + asin(0.5)">Try →</button></div>
+          </div>
+          <div class="ex-row">
+            <span class="ex-code">sinh(1) + cosh(0)</span>
+            <span class="ex-desc">Hyperbolic functions → <strong>2.175201194</strong></span>
+            <div class="ex-btns"><button type="button" class="cpy-btn" data-copy="sinh(1) + cosh(0)">Copy</button><button type="button" class="try-btn" data-try="sinh(1) + cosh(0)">Try →</button></div>
+          </div>
+          <div class="ex-row">
+            <span class="ex-code">sqrt(144) + cbrt(-27) + abs(-5)</span>
+            <span class="ex-desc">Roots &amp; absolute value → <strong>14</strong></span>
+            <div class="ex-btns"><button type="button" class="cpy-btn" data-copy="sqrt(144) + cbrt(-27) + abs(-5)">Copy</button><button type="button" class="try-btn" data-try="sqrt(144) + cbrt(-27) + abs(-5)">Try →</button></div>
+          </div>
+          <div class="ex-row">
+            <span class="ex-code">ln(e^5) + log(1000) + log2(64) + logb(81, 3)</span>
+            <span class="ex-desc">All 4 logarithm types → <strong>18</strong></span>
+            <div class="ex-btns"><button type="button" class="cpy-btn" data-copy="ln(e^5) + log(1000) + log2(64) + logb(81, 3)">Copy</button><button type="button" class="try-btn" data-try="ln(e^5) + log(1000) + log2(64) + logb(81, 3)">Try →</button></div>
+          </div>
+          <div class="ex-row">
+            <span class="ex-code">ncr(10, 3) + npr(5, 2)</span>
+            <span class="ex-desc">Combinations &amp; Permutations → <strong>140</strong></span>
+            <div class="ex-btns"><button type="button" class="cpy-btn" data-copy="ncr(10, 3) + npr(5, 2)">Copy</button><button type="button" class="try-btn" data-try="ncr(10, 3) + npr(5, 2)">Try →</button></div>
+          </div>
+          <div class="ex-row">
+            <span class="ex-code">gcd(48, 18) + mod(17, 5) + max(3, 9, 2)</span>
+            <span class="ex-desc">Number helpers &amp; variadic max → <strong>17</strong></span>
+            <div class="ex-btns"><button type="button" class="cpy-btn" data-copy="gcd(48, 18) + mod(17, 5) + max(3, 9, 2)">Copy</button><button type="button" class="try-btn" data-try="gcd(48, 18) + mod(17, 5) + max(3, 9, 2)">Try →</button></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. CONSTANTS & STEM FORMULAS -->
+      <section class="section" data-cat="constants">
+        <div class="sec-head">
+          <span class="sec-title">5. All 16 Built-in Math &amp; Physics Constants + STEM Formulas</span>
+          <span class="sec-tag">Click any constant to copy</span>
+        </div>
+        <p class="sec-desc">
+          Type any identifier below directly inside expressions or equations (plus <code>ans</code> to reuse your previous numeric result).
+          Note: lowercase <code>g</code> = standard gravity (9.80665), capital <code>G</code> = universal gravitational constant.
+        </p>
+        <div class="const-table">
+          <div class="const-item" data-copy="pi"><span class="const-sym">pi / π</span><span class="const-name">Pi</span><span class="const-val">3.14159265</span></div>
+          <div class="const-item" data-copy="e"><span class="const-sym">e</span><span class="const-name">Euler's number</span><span class="const-val">2.71828183</span></div>
+          <div class="const-item" data-copy="c"><span class="const-sym">c</span><span class="const-name">Speed of light</span><span class="const-val">2.9979e8 m/s</span></div>
+          <div class="const-item" data-copy="g"><span class="const-sym">g</span><span class="const-name">Earth gravity</span><span class="const-val">9.80665 m/s²</span></div>
+          <div class="const-item" data-copy="G"><span class="const-sym">G</span><span class="const-name">Gravitational (cap G)</span><span class="const-val">6.6743e-11</span></div>
+          <div class="const-item" data-copy="h"><span class="const-sym">h</span><span class="const-name">Planck constant</span><span class="const-val">6.6261e-34</span></div>
+          <div class="const-item" data-copy="hbar"><span class="const-sym">hbar</span><span class="const-name">Reduced Planck (ħ)</span><span class="const-val">1.0546e-34</span></div>
+          <div class="const-item" data-copy="mu0"><span class="const-sym">mu0</span><span class="const-name">Permeability μ₀</span><span class="const-val">4π × 10⁻⁷</span></div>
+          <div class="const-item" data-copy="eps0"><span class="const-sym">eps0</span><span class="const-name">Permittivity ε₀</span><span class="const-val">8.8542e-12</span></div>
+          <div class="const-item" data-copy="qe"><span class="const-sym">qe</span><span class="const-name">Elementary charge</span><span class="const-val">1.6022e-19 C</span></div>
+          <div class="const-item" data-copy="me"><span class="const-sym">me</span><span class="const-name">Electron mass</span><span class="const-val">9.1094e-31 kg</span></div>
+          <div class="const-item" data-copy="mp"><span class="const-sym">mp</span><span class="const-name">Proton mass</span><span class="const-val">1.6726e-27 kg</span></div>
+          <div class="const-item" data-copy="kb"><span class="const-sym">kb / k</span><span class="const-name">Boltzmann const</span><span class="const-val">1.3806e-23</span></div>
+          <div class="const-item" data-copy="na"><span class="const-sym">na</span><span class="const-name">Avogadro Nₐ</span><span class="const-val">6.0221e23</span></div>
+          <div class="const-item" data-copy="r"><span class="const-sym">r</span><span class="const-name">Ideal Gas R</span><span class="const-val">8.3145 J/mol·K</span></div>
+          <div class="const-item" data-copy="ans"><span class="const-sym">ans</span><span class="const-name">Previous answer</span><span class="const-val">Dynamic</span></div>
+        </div>
+        <div class="ex-grid">
+          <div class="ex-row">
+            <span class="ex-code">(mu0 * 5) / (2 * pi * 0.1)</span>
+            <span class="ex-desc">Wire magnetic field (B = μ₀I/2πr) → <strong>1e-5 T</strong></span>
+            <div class="ex-btns"><button type="button" class="cpy-btn" data-copy="(mu0 * 5) / (2 * pi * 0.1)">Copy</button><button type="button" class="try-btn" data-try="(mu0 * 5) / (2 * pi * 0.1)">Try →</button></div>
+          </div>
+          <div class="ex-row">
+            <span class="ex-code">(h * c) / (500e-9 * qe)</span>
+            <span class="ex-desc">500 nm photon energy in eV → <strong>2.4797 eV</strong></span>
+            <div class="ex-btns"><button type="button" class="cpy-btn" data-copy="(h * c) / (500e-9 * qe)">Copy</button><button type="button" class="try-btn" data-try="(h * c) / (500e-9 * qe)">Try →</button></div>
+          </div>
+          <div class="ex-row">
+            <span class="ex-code">(G * 5.972e24) / (6.371e6)^2</span>
+            <span class="ex-desc">Earth surface gravity GM/R² → <strong>9.8196 m/s²</strong></span>
+            <div class="ex-btns"><button type="button" class="cpy-btn" data-copy="(G * 5.972e24) / (6.371e6)^2">Copy</button><button type="button" class="try-btn" data-try="(G * 5.972e24) / (6.371e6)^2">Try →</button></div>
+          </div>
+          <div class="ex-row">
+            <span class="ex-code">1 / (2 * pi * sqrt(10e-3 * 100e-6))</span>
+            <span class="ex-desc">LC resonant frequency (10mH, 100µF) → <strong>159.15 Hz</strong></span>
+            <div class="ex-btns"><button type="button" class="cpy-btn" data-copy="1 / (2 * pi * sqrt(10e-3 * 100e-6))">Copy</button><button type="button" class="try-btn" data-try="1 / (2 * pi * sqrt(10e-3 * 100e-6))">Try →</button></div>
+          </div>
+          <div class="ex-row">
+            <span class="ex-code">(kb * 300) / qe</span>
+            <span class="ex-desc">Semiconductor thermal voltage V<sub>T</sub> at 300K → <strong>25.85 mV</strong></span>
+            <div class="ex-btns"><button type="button" class="cpy-btn" data-copy="(kb * 300) / qe">Copy</button><button type="button" class="try-btn" data-try="(kb * 300) / qe">Try →</button></div>
+          </div>
+          <div class="ex-row">
+            <span class="ex-code">(2 * r * 300) / 0.05</span>
+            <span class="ex-desc">Ideal gas pressure P = nRT/V → <strong>99773.6 Pa</strong></span>
+            <div class="ex-btns"><button type="button" class="cpy-btn" data-copy="(2 * r * 300) / 0.05">Copy</button><button type="button" class="try-btn" data-try="(2 * r * 300) / 0.05">Try →</button></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. OPERATORS, FRACTIONS & SCIENTIFIC NOTATION -->
+      <section class="section" data-cat="basics">
+        <div class="sec-head">
+          <span class="sec-title">6. Operators, Implicit Multiplication, Fractions &amp; Scientific Notation</span>
+          <span class="sec-tag">Auto Exact Fractions &amp; π</span>
+        </div>
+        <div class="prec-row">
+          <span>Precedence:</span>
+          <span class="prec-step">( )</span><span class="prec-arr">→</span>
+          <span class="prec-step">!  %</span><span class="prec-arr">→</span>
+          <span class="prec-step">^  **</span><span class="prec-arr">→</span>
+          <span class="prec-step">unary -</span><span class="prec-arr">→</span>
+          <span class="prec-step">*  /  ×  ÷</span><span class="prec-arr">→</span>
+          <span class="prec-step">+  -</span>
+        </div>
+        <p class="sec-desc">
+          Both ASCII and Unicode math symbols work: <code>^</code> or <code>**</code> (right-associative power), <code>*</code> or <code>×</code>, <code>/</code> or <code>÷</code>, <code>-</code> or <code>−</code>, <code>pi</code> or <code>π</code>.
+          Scientific notation (<code>6.022e23</code>, <code>1.5e-6</code>) and implicit multiplication (<code>2pi</code>, <code>4(3+1)</code>, <code>(2)(3)</code>, <code>2sin(30)</code>) are parsed natively.
+          When a result matches a rational fraction (denominator ≤ 1000) or clean π-multiple, both decimal and exact forms print automatically.
+        </p>
+        <div class="ex-grid">
+          <div class="ex-row">
+            <span class="ex-code">1/3 + 1/6</span>
+            <span class="ex-desc">Auto exact fraction → <strong>0.5 &amp; Exact: 1/2</strong></span>
+            <div class="ex-btns"><button type="button" class="cpy-btn" data-copy="1/3 + 1/6">Copy</button><button type="button" class="try-btn" data-try="1/3 + 1/6">Try →</button></div>
+          </div>
+          <div class="ex-row">
+            <span class="ex-code">pi/4 + pi/6</span>
+            <span class="ex-desc">Auto exact π-multiple → <strong>Exact: 5π/12</strong></span>
+            <div class="ex-btns"><button type="button" class="cpy-btn" data-copy="pi/4 + pi/6">Copy</button><button type="button" class="try-btn" data-try="pi/4 + pi/6">Try →</button></div>
+          </div>
+          <div class="ex-row">
+            <span class="ex-code">25% * 480</span>
+            <span class="ex-desc">Postfix percentage (% divides by 100) → <strong>120</strong></span>
+            <div class="ex-btns"><button type="button" class="cpy-btn" data-copy="25% * 480">Copy</button><button type="button" class="try-btn" data-try="25% * 480">Try →</button></div>
+          </div>
+          <div class="ex-row">
+            <span class="ex-code">2**10 + 6! / (3! * 2^3)</span>
+            <span class="ex-desc">Both ** &amp; ^ powers + factorials → <strong>1039</strong></span>
+            <div class="ex-btns"><button type="button" class="cpy-btn" data-copy="2**10 + 6! / (3! * 2^3)">Copy</button><button type="button" class="try-btn" data-try="2**10 + 6! / (3! * 2^3)">Try →</button></div>
+          </div>
+          <div class="ex-row">
+            <span class="ex-code">3e8 / 500e-9</span>
+            <span class="ex-desc">Scientific notation (green light freq) → <strong>6e+14 Hz</strong></span>
+            <div class="ex-btns"><button type="button" class="cpy-btn" data-copy="3e8 / 500e-9">Copy</button><button type="button" class="try-btn" data-try="3e8 / 500e-9">Try →</button></div>
+          </div>
+          <div class="ex-row">
+            <span class="ex-code">2(3 + 4) + 3sin(30)</span>
+            <span class="ex-desc">Implicit multiplication everywhere → <strong>15.5</strong></span>
+            <div class="ex-btns"><button type="button" class="cpy-btn" data-copy="2(3 + 4) + 3sin(30)">Copy</button><button type="button" class="try-btn" data-try="2(3 + 4) + 3sin(30)">Try →</button></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. SHORTCUTS & HISTORY WORKFLOW -->
+      <section class="section" data-cat="shortcuts">
+        <div class="sec-head">
+          <span class="sec-title">7. Quick Calc Controls, History Drawer &amp; Keyboard Shortcuts</span>
+          <span class="sec-tag">Saved Automatically</span>
+        </div>
+        <div class="ref-grid">
+          <div class="ref-card">
+            <div class="ref-card-title">Global Toggle</div>
+            <div class="ref-card-body">Ctrl+Shift+2</div>
+            <div class="ref-card-note">Summons or hides Quick Calc over any app (customizable in Settings)</div>
+          </div>
+          <div class="ref-card">
+            <div class="ref-card-title">Solve &amp; Browse History</div>
+            <div class="ref-card-body">Enter  •  ↑ / ↓</div>
+            <div class="ref-card-note">Press ↑ / ↓ inside the input box to recall previous equations instantly</div>
+          </div>
+          <div class="ref-card">
+            <div class="ref-card-title">Full History Drawer &amp; Clear</div>
+            <div class="ref-card-body">History (N)  •  Clear</div>
+            <div class="ref-card-note">Keeps up to 60 saved calculations; click any row to reload, or Clear to wipe</div>
+          </div>
+          <div class="ref-card">
+            <div class="ref-card-title">Guide, Mode &amp; Close</div>
+            <div class="ref-card-body">F1 (? Guide)  •  DEG/RAD  •  Esc</div>
+            <div class="ref-card-note">F1 opens this guide; Esc hides Quick Calc or this window instantly</div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="foot">
+      <span>Click <strong>Try →</strong> to solve live in Quick Calc • Click <strong>Copy</strong> or any constant to copy</span>
+      <span>Esc to close</span>
+    </div>
+  </div>
+
+  <script src="calc-guide.js"></script>
+</body>
+</html>
