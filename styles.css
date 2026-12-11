@@ -216,7 +216,7 @@ textarea:focus-visible {
   transition: opacity 0.25s ease;
 }
 
-/* Ambient Drifting Liquid Orbs Behind Frosted Inner Cards */
+/* Ambient Drifting Liquid Orbs Behind Frosted Inner Cards (zero-blur GPU-friendly radial gradients) */
 .liquid-ambient {
   position: absolute;
   inset: 0;
@@ -224,37 +224,38 @@ textarea:focus-visible {
   overflow: hidden;
   pointer-events: none;
   z-index: 0;
+  contain: layout paint style;
 }
 
 .liquid-ambient .orb {
   position: absolute;
   border-radius: 50%;
-  filter: blur(42px);
-  opacity: 0.82;
+  opacity: 0.88;
+  will-change: transform;
 }
 
 .liquid-ambient .orb-1 {
-  width: 210px;
-  height: 210px;
-  top: -64px;
-  left: -48px;
-  background: var(--orb-1);
+  width: 340px;
+  height: 340px;
+  top: -125px;
+  left: -110px;
+  background: radial-gradient(circle, var(--orb-1) 0%, transparent 70%);
 }
 
 .liquid-ambient .orb-2 {
-  width: 220px;
-  height: 220px;
-  right: -70px;
-  bottom: -60px;
-  background: var(--orb-2);
+  width: 350px;
+  height: 350px;
+  right: -130px;
+  bottom: -120px;
+  background: radial-gradient(circle, var(--orb-2) 0%, transparent 70%);
 }
 
 .liquid-ambient .orb-3 {
-  width: 170px;
-  height: 170px;
-  left: 36%;
-  top: 42%;
-  background: var(--orb-3);
+  width: 280px;
+  height: 280px;
+  left: 24%;
+  top: 32%;
+  background: radial-gradient(circle, var(--orb-3) 0%, transparent 70%);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -270,16 +271,24 @@ textarea:focus-visible {
 }
 
 @keyframes floatOrb1 {
-  from { transform: translate(0, 0) scale(1); }
-  to { transform: translate(28px, 22px) scale(1.12); }
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to { transform: translate3d(28px, 22px, 0) scale(1.12); }
 }
 @keyframes floatOrb2 {
-  from { transform: translate(0, 0) scale(1); }
-  to { transform: translate(-24px, -28px) scale(1.08); }
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to { transform: translate3d(-24px, -28px, 0) scale(1.08); }
 }
 @keyframes floatOrb3 {
-  from { transform: translate(0, 0) scale(0.95); }
-  to { transform: translate(-18px, 24px) scale(1.14); }
+  from { transform: translate3d(0, 0, 0) scale(0.95); }
+  to { transform: translate3d(-18px, 24px, 0) scale(1.14); }
+}
+
+/* Freeze all CSS animations & transitions while hidden in System Tray (0% idle GPU/CPU) */
+body.window-hidden *,
+body.window-hidden *::before,
+body.window-hidden *::after {
+  animation-play-state: paused !important;
+  transition: none !important;
 }
 
 /* Window Open / Close Visual Polish */

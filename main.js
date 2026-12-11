@@ -62,12 +62,19 @@ let islandScale = 1;
 let clockScale = 1;
 let isQuitting = false;
 let isTransitioningVisibility = false;
+let isTimerRunning = false;
 let targetOpacity = 0.96;
 let clockOpacity = 0.78;
 let bridgeWorker = null;
+let bridgePollMode = '';
 let bridgeRestartCount = 0;
+let bridgeIdleTimer = null;
+const BRIDGE_IDLE_SHUTDOWN_MS = 2 * 60 * 1000; // Stop PowerShell bridge after 2 min hidden in Tray (~90 MB saved)
 let shutdownAckResolve = null;
 const pendingCaptureRequests = new Map();
+const popoutHibernateTimers = new Map();
+let overlayHibernateTimer = null;
+const POPOUT_IDLE_DESTROY_MS = 4 * 60 * 1000; // Destroy hidden unused pop-outs after 4 min to free Chromium RAM
 let cachedDragIcon = null;
 
 const DEFAULT_HOTKEYS = {
@@ -262,6 +269,66 @@ function bringMainWindowToFront() {
   }
 }
 
+function syncMainBackgroundThrottling() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  const visible = mainWindow.isVisible() && !mainWindow.isMinimized();
+  const needActive = visible || isTimerRunning;
+  try {
+    mainWindow.webContents.setBackgroundThrottling(!needActive);
+  } catch {}
+}
+
+function cancelBridgeIdleShutdown() {
+  if (bridgeIdleTimer) {
+    clearTimeout(bridgeIdleTimer);
+    bridgeIdleTimer = null;
+  }
+}
+
+function scheduleBridgeIdleShutdown() {
+  cancelBridgeIdleShutdown();
+  if (!bridgeWorker) return;
+  bridgeIdleTimer = setTimeout(() => {
+    bridgeIdleTimer = null;
+    if (!bridgeWorker || isQuitting || pendingCaptureRequests.size > 0) return;
+    const visible = Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && !mainWindow.isMinimized());
+    if (visible && viewMode !== 'clock') return;
+    const worker = bridgeWorker;
+    bridgePollMode = '';
+    try {
+      if (worker.stdin && worker.stdin.writable) {
+        worker.stdin.write(`${JSON.stringify({ type: 'SHUTDOWN' })}\n`);
+      }
+    } catch {}
+    setTimeout(() => {
+      if (bridgeWorker === worker) {
+        try { worker.kill(); } catch {}
+        bridgeWorker = null;
+      }
+    }, 1000);
+  }, BRIDGE_IDLE_SHUTDOWN_MS);
+}
+
+function syncBridgePollMode() {
+  if (process.platform !== 'win32') return;
+  const visible = Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && !mainWindow.isMinimized());
+  const needsLiveMedia = visible && viewMode !== 'clock';
+  if (needsLiveMedia) {
+    cancelBridgeIdleShutdown();
+    if (!bridgeWorker) startWindowsBridge();
+    if (bridgeWorker && bridgePollMode !== 'active') {
+      bridgePollMode = 'active';
+      sendBridgeCommand({ type: 'SET_POLL_MODE', mode: 'active' });
+    }
+  } else if (bridgeWorker) {
+    if (bridgePollMode !== 'idle') {
+      bridgePollMode = 'idle';
+      sendBridgeCommand({ type: 'SET_POLL_MODE', mode: 'idle' });
+    }
+    scheduleBridgeIdleShutdown();
+  }
+}
+
 function showWindowSmooth() {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   const bounds = mainWindow.getBounds();
@@ -273,12 +340,17 @@ function showWindowSmooth() {
   if (mainWindow.isVisible() && !mainWindow.isMinimized()) {
     bringMainWindowToFront();
     mainWindow.webContents.send('window-visibility', { visible: true, pulse: true });
+    syncMainBackgroundThrottling();
+    syncBridgePollMode();
     return;
   }
 
   isTransitioningVisibility = false;
+  try { mainWindow.webContents.setBackgroundThrottling(false); } catch {}
   bringMainWindowToFront();
   mainWindow.webContents.send('window-visibility', { visible: true, pulse: false });
+  syncMainBackgroundThrottling();
+  syncBridgePollMode();
   rebuildTrayMenu();
 }
 
@@ -292,6 +364,8 @@ function hideWindowSmooth() {
       mainWindow.setOpacity(getEffectiveTargetOpacity());
     }
     isTransitioningVisibility = false;
+    syncMainBackgroundThrottling();
+    syncBridgePollMode();
     rebuildTrayMenu();
   });
 }
@@ -436,6 +510,7 @@ function applyViewModeResize(nextMode, opts = {}) {
     settings: { ...(saved.settings || {}), lastViewMode: safeMode },
     [getPosKeyForMode(safeMode)]: { x: pos.x, y: pos.y },
   });
+  syncBridgePollMode();
   rebuildTrayMenu();
 }
 
@@ -532,6 +607,7 @@ function createWindow() {
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send('window-visibility', { visible: false });
       }
+      syncMainBackgroundThrottling();
       rebuildTrayMenu();
     });
   }
@@ -603,7 +679,36 @@ function positionPopout(win, kind) {
   win.setResizable(false);
 }
 
+function cancelPopoutHibernation(kind) {
+  const t = popoutHibernateTimers.get(kind);
+  if (t) {
+    clearTimeout(t);
+    popoutHibernateTimers.delete(kind);
+  }
+}
+
+function schedulePopoutHibernation(kind) {
+  cancelPopoutHibernation(kind);
+  const t = setTimeout(() => {
+    popoutHibernateTimers.delete(kind);
+    const w = getPopoutRef(kind);
+    if (w && !w.isDestroyed() && !w.isVisible()) {
+      w.destroy();
+      setPopoutRef(kind, null);
+    }
+  }, POPOUT_IDLE_DESTROY_MS);
+  popoutHibernateTimers.set(kind, t);
+}
+
+function hidePopoutClean(win, kind) {
+  if (!win || win.isDestroyed()) return;
+  win.hide();
+  try { win.webContents.setBackgroundThrottling(true); } catch {}
+  schedulePopoutHibernation(kind);
+}
+
 function createPopoutWindow(kind, showWhenReady) {
+  cancelPopoutHibernation(kind);
   const spec = POPOUT_SPECS[kind];
   const win = new BrowserWindow({
     width: spec.width,
@@ -621,7 +726,7 @@ function createPopoutWindow(kind, showWhenReady) {
       preload: path.join(__dirname, 'popout-preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      backgroundThrottling: false,
+      backgroundThrottling: true,
     },
   });
   win.setAlwaysOnTop(true, 'screen-saver');
@@ -637,21 +742,30 @@ function createPopoutWindow(kind, showWhenReady) {
     if (win.__pendingShow) revealPopout(win, kind);
   });
 
-  // Keep-alive: hide instead of destroying so the next open is instant
+  // Keep-alive briefly for instant toggle; hibernate & free RAM after POPOUT_IDLE_DESTROY_MS
   win.on('close', (e) => {
     if (!isQuitting) {
       e.preventDefault();
-      win.hide();
+      hidePopoutClean(win, kind);
+    }
+  });
+  win.on('hide', () => {
+    if (!isQuitting && !win.isDestroyed()) {
+      try { win.webContents.setBackgroundThrottling(true); } catch {}
+      schedulePopoutHibernation(kind);
     }
   });
   win.on('closed', () => {
+    cancelPopoutHibernation(kind);
     if (getPopoutRef(kind) === win) setPopoutRef(kind, null);
   });
   return win;
 }
 
 function revealPopout(win, kind) {
+  cancelPopoutHibernation(kind);
   win.__pendingShow = false;
+  try { win.webContents.setBackgroundThrottling(false); } catch {}
   positionPopout(win, kind);
   win.webContents.send('popout-theme', getActiveTheme());
   win.setAlwaysOnTop(true, 'screen-saver');
@@ -667,7 +781,7 @@ function openPopoutWindow(kind, opts = {}) {
   let win = getPopoutRef(kind);
   if (win && !win.isDestroyed()) {
     if (opts.toggle && win.isVisible()) {
-      win.hide();
+      hidePopoutClean(win, kind);
       return;
     }
     if (win.__ready) revealPopout(win, kind);
@@ -675,19 +789,6 @@ function openPopoutWindow(kind, opts = {}) {
     return;
   }
   createPopoutWindow(kind, true);
-}
-
-function prewarmWindows() {
-  if (isQuitting) return;
-  try {
-    if (!overlayWindow || overlayWindow.isDestroyed()) createOverlayWindow();
-    for (const kind of ['shelf', 'calc', 'calcGuide', 'periodic']) {
-      const w = getPopoutRef(kind);
-      if (!w || w.isDestroyed()) createPopoutWindow(kind, false);
-    }
-  } catch (err) {
-    console.error('Prewarm failed:', err);
-  }
 }
 
 // =========================================================
@@ -741,7 +842,12 @@ function applyCustomHotkeys(hotkeys = {}) {
 
 function captureScreenViaBridge(x, y, width, height, outPath) {
   return new Promise((resolve) => {
-    if (process.platform !== 'win32' || !bridgeWorker) {
+    if (process.platform !== 'win32') {
+      resolve({ ok: false, error: 'Bridge unavailable' });
+      return;
+    }
+    if (!bridgeWorker) startWindowsBridge();
+    if (!bridgeWorker) {
       resolve({ ok: false, error: 'Bridge unavailable' });
       return;
     }
@@ -749,7 +855,7 @@ function captureScreenViaBridge(x, y, width, height, outPath) {
     const timer = setTimeout(() => {
       pendingCaptureRequests.delete(id);
       resolve({ ok: false, error: 'Screen capture timed out' });
-    }, 4000);
+    }, 6500);
     pendingCaptureRequests.set(id, (result) => {
       clearTimeout(timer);
       resolve(result);
@@ -759,9 +865,28 @@ function captureScreenViaBridge(x, y, width, height, outPath) {
 }
 
 // =========================================================
-// INSTANT SCREEN WHITEBOARD (PRE-WARMED, NO SCREENSHOT DELAY)
+// LAZY SCREEN WHITEBOARD WITH AUTO-HIBERNATION
 // =========================================================
+function cancelOverlayHibernation() {
+  if (overlayHibernateTimer) {
+    clearTimeout(overlayHibernateTimer);
+    overlayHibernateTimer = null;
+  }
+}
+
+function scheduleOverlayHibernation() {
+  cancelOverlayHibernation();
+  overlayHibernateTimer = setTimeout(() => {
+    overlayHibernateTimer = null;
+    if (overlayWindow && !overlayWindow.isDestroyed() && !overlayWindow.isVisible()) {
+      overlayWindow.destroy();
+      overlayWindow = null;
+    }
+  }, POPOUT_IDLE_DESTROY_MS);
+}
+
 function createOverlayWindow() {
+  cancelOverlayHibernation();
   const primary = screen.getPrimaryDisplay().bounds;
   overlayWindow = new BrowserWindow({
     x: primary.x,
@@ -782,7 +907,7 @@ function createOverlayWindow() {
       preload: path.join(__dirname, 'overlay-preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      backgroundThrottling: false,
+      backgroundThrottling: true,
     },
   });
   const win = overlayWindow;
@@ -799,10 +924,11 @@ function createOverlayWindow() {
   win.on('close', (e) => {
     if (!isQuitting) {
       e.preventDefault();
-      win.hide();
+      hideOverlayClean();
     }
   });
   win.on('closed', () => {
+    cancelOverlayHibernation();
     if (overlayWindow === win) overlayWindow = null;
   });
   return win;
@@ -857,14 +983,20 @@ function setOverlayInteractMode(enabled) {
 
 function hideOverlayClean() {
   stopOverlayInteractPoll();
-  if (overlayWindow && !overlayWindow.isDestroyed()) overlayWindow.hide();
+  if (overlayWindow && !overlayWindow.isDestroyed()) {
+    overlayWindow.hide();
+    try { overlayWindow.webContents.setBackgroundThrottling(true); } catch {}
+    scheduleOverlayHibernation();
+  }
 }
 
 function revealOverlay() {
   const win = overlayWindow;
   if (!win || win.isDestroyed()) return;
+  cancelOverlayHibernation();
   stopOverlayInteractPoll();
   win.__pendingShow = false;
+  try { win.webContents.setBackgroundThrottling(false); } catch {}
   const cursor = screen.getCursorScreenPoint();
   const display = screen.getDisplayNearestPoint(cursor) || screen.getPrimaryDisplay();
   const { x, y, width, height } = display.bounds;
@@ -963,62 +1095,91 @@ function setOpenAtLoginSafe(enabled) {
 }
 
 // =========================================================
-// SYSTEM TRAY
+// SYSTEM TRAY (FIXED WINDOWS RIGHT-CLICK MENU + QUICK ACTIONS)
 // =========================================================
+function sendTrayTimerAction(action) {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('tray-timer-action', action);
+  }
+}
+
+function openViewFromTray(targetMode) {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  const wasVisible = mainWindow.isVisible() && !mainWindow.isMinimized();
+  const modeChanged = viewMode !== targetMode;
+  applyViewModeResize(targetMode, { fromHotkey: targetMode !== 'expanded' });
+  mainWindow.webContents.send('switch-view-from-main', targetMode);
+  if (!wasVisible && modeChanged) {
+    setTimeout(() => showWindowSmooth(), 35);
+  } else {
+    showWindowSmooth();
+  }
+}
+
 function rebuildTrayMenu() {
   if (!tray || tray.isDestroyed()) return;
   const openAtLogin = getOpenAtLoginStatus();
+  const isWinVisible = Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && !mainWindow.isMinimized());
   const template = [
     {
-      label: mainWindow && mainWindow.isVisible() ? 'Hide StudyFlow' : 'Show StudyFlow',
+      label: isWinVisible ? 'Hide StudyFlow to Tray' : 'Show StudyFlow',
       click: () => toggleVisibility(),
     },
     { type: 'separator' },
     {
-      label: 'Full Study Hub',
-      type: 'radio',
-      checked: viewMode === 'expanded',
-      click: () => {
-        applyViewModeResize('expanded');
-        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('switch-view-from-main', 'expanded');
-        showWindowSmooth();
-      },
+      label: isTimerRunning ? 'Pause Timer' : 'Start Timer',
+      click: () => sendTrayTimerAction('toggle'),
     },
     {
-      label: 'Dynamic Island Pill (Ctrl+Shift+5)',
-      type: 'radio',
-      checked: viewMode === 'compact',
-      click: () => {
-        applyViewModeResize('compact', { fromHotkey: true });
-        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('switch-view-from-main', 'compact');
-        showWindowSmooth();
-      },
-    },
-    {
-      label: 'Corner Video Clock (Ctrl+Shift+6)',
-      type: 'radio',
-      checked: viewMode === 'clock',
-      click: () => {
-        applyViewModeResize('clock', { fromHotkey: true });
-        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('switch-view-from-main', 'clock');
-        showWindowSmooth();
-      },
+      label: 'Reset Timer',
+      click: () => sendTrayTimerAction('reset'),
     },
     { type: 'separator' },
     {
-      label: 'Quick Study Shelf (Ctrl+Shift+1)',
+      label: 'Open View',
+      enabled: false,
+    },
+    {
+      label: '  Full Study Hub',
+      type: 'radio',
+      checked: viewMode === 'expanded',
+      click: () => openViewFromTray('expanded'),
+    },
+    {
+      label: '  Dynamic Island Pill (Ctrl+Shift+5)',
+      type: 'radio',
+      checked: viewMode === 'compact',
+      click: () => openViewFromTray('compact'),
+    },
+    {
+      label: '  Corner Video Clock (Ctrl+Shift+6)',
+      type: 'radio',
+      checked: viewMode === 'clock',
+      click: () => openViewFromTray('clock'),
+    },
+    { type: 'separator' },
+    {
+      label: 'Quick Tools',
+      enabled: false,
+    },
+    {
+      label: '  Quick Study Shelf (Ctrl+Shift+1)',
       click: () => openPopoutWindow('shelf'),
     },
     {
-      label: 'Quick Calculator (Ctrl+Shift+2)',
+      label: '  Quick Calculator (Ctrl+Shift+2)',
       click: () => openPopoutWindow('calc'),
     },
     {
-      label: 'Full Periodic Table 118 (Ctrl+Shift+3)',
+      label: '  Calculator Equations Guide',
+      click: () => openPopoutWindow('calcGuide'),
+    },
+    {
+      label: '  Periodic Table 118 (Ctrl+Shift+3)',
       click: () => openPopoutWindow('periodic'),
     },
     {
-      label: 'Screen Whiteboard (Ctrl+Shift+4)',
+      label: '  Screen Whiteboard (Ctrl+Shift+4)',
       click: () => openScreenOverlay(),
     },
     { type: 'separator' },
@@ -1046,6 +1207,7 @@ function rebuildTrayMenu() {
       label: isPortableStorage ? 'Open Portable Data Folder' : 'Open Data Folder',
       click: () => { if (dataDir) shell.openPath(dataDir); },
     },
+    { type: 'separator' },
     {
       label: 'Quit StudyFlow',
       click: () => performCleanQuit(),
@@ -1056,10 +1218,11 @@ function rebuildTrayMenu() {
 
 function createTray() {
   tray = new Tray(createAppIcon(16));
-  tray.setToolTip('StudyFlow — Liquid Glass Study Suite');
+  tray.setToolTip('StudyFlow — Right-click for Tools & Quit');
   rebuildTrayMenu();
+  // Left-click toggles main window; right-click natively opens tray context menu on Windows
+  // (never call tray.setContextMenu inside a 'right-click' handler on Windows — it swallows the popup!)
   tray.on('click', () => toggleVisibility());
-  tray.on('right-click', () => rebuildTrayMenu());
 }
 
 // =========================================================
@@ -1076,6 +1239,10 @@ function resolveBridgeScriptPath() {
 }
 
 function sendBridgeCommand(payload) {
+  if (!bridgeWorker && payload?.type !== 'SHUTDOWN' && payload?.type !== 'SET_POLL_MODE') {
+    cancelBridgeIdleShutdown();
+    startWindowsBridge();
+  }
   if (bridgeWorker && bridgeWorker.stdin && bridgeWorker.stdin.writable) {
     try {
       bridgeWorker.stdin.write(`${JSON.stringify(payload)}\n`);
@@ -1171,12 +1338,18 @@ function startWindowsBridge() {
 
   bridgeWorker.on('exit', () => {
     bridgeWorker = null;
+    bridgePollMode = '';
     if (shutdownAckResolve) { shutdownAckResolve(); shutdownAckResolve = null; }
-    if (!isQuitting && bridgeRestartCount < 5) {
+    const stillNeedsBridge = Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && viewMode !== 'clock');
+    if (!isQuitting && stillNeedsBridge && bridgeRestartCount < 5) {
       bridgeRestartCount++;
       setTimeout(() => { if (!isQuitting) startWindowsBridge(); }, 1000 * bridgeRestartCount);
     }
   });
+  // Sync initial poll mode right after spawning
+  const visible = Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && !mainWindow.isMinimized());
+  bridgePollMode = (visible && viewMode !== 'clock') ? 'active' : 'idle';
+  sendBridgeCommand({ type: 'SET_POLL_MODE', mode: bridgePollMode });
 }
 
 async function performCleanQuit() {
@@ -1186,6 +1359,9 @@ async function performCleanQuit() {
   globalShortcut.unregisterAll();
 
   stopOverlayInteractPoll();
+  cancelOverlayHibernation();
+  cancelBridgeIdleShutdown();
+  for (const kind of ['shelf', 'calc', 'calcGuide', 'periodic']) cancelPopoutHibernation(kind);
   for (const w of [overlayWindow, calcWindow, calcGuideWindow, periodicWindow, shelfWindow]) {
     if (w && !w.isDestroyed()) w.destroy();
   }
@@ -1237,8 +1413,10 @@ app.whenReady().then(() => {
   resolveDataStorage();
   createWindow();
   createTray();
-  startWindowsBridge();
-  setTimeout(prewarmWindows, 1200);
+  // Lazy-start Windows Media/Audio bridge ONLY when the window is actually shown (0 MB PowerShell in silent Tray boot!)
+  if (!isLaunchedAtStartup && viewMode !== 'clock') {
+    startWindowsBridge();
+  }
 
   const savedInit = readData() || {};
   const initHotkeys = resolveEffectiveHotkeys(savedInit.settings || {});
@@ -1367,8 +1545,8 @@ app.whenReady().then(() => {
   });
 
   ipcMain.handle('get-app-info', () => {
-    let openAtLogin = false;
-    try { openAtLogin = Boolean(app.getLoginItemSettings().openAtLogin); } catch {}
+    const openAtLogin = getOpenAtLoginStatus();
+    const windowVisible = Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && !mainWindow.isMinimized());
     return {
       version: app.getVersion(),
       isPortable: isPortableStorage,
@@ -1380,6 +1558,7 @@ app.whenReady().then(() => {
       clockScale,
       alwaysOnTop: isAlwaysOnTop,
       openAtLogin,
+      windowVisible,
     };
   });
 
@@ -1722,6 +1901,15 @@ app.whenReady().then(() => {
     }
   });
 
+  ipcMain.on('timer-state-changed', (_e, info) => {
+    const running = Boolean(info?.running);
+    if (running !== isTimerRunning) {
+      isTimerRunning = running;
+      syncMainBackgroundThrottling();
+      rebuildTrayMenu();
+    }
+  });
+
   // Windows Media & Audio Mixer Bridge IPC
   ipcMain.on('media-command', (_e, payload) => {
     if (typeof payload === 'string') sendBridgeCommand({ type: 'MEDIA_CMD', action: payload });
@@ -1732,7 +1920,11 @@ app.whenReady().then(() => {
     sendBridgeCommand({ type: 'MEDIA_SELECT', sessionId: String(sessionId || '') });
   });
 
-  ipcMain.on('audio-refresh', () => sendBridgeCommand({ type: 'GET_AUDIO' }));
+  ipcMain.on('audio-refresh', () => {
+    if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible()) {
+      sendBridgeCommand({ type: 'GET_AUDIO' });
+    }
+  });
 
   ipcMain.on('audio-set-master-volume', (_e, volume) => {
     sendBridgeCommand({ type: 'SET_MASTER_VOLUME', volume: Math.max(0, Math.min(100, Math.round(Number(volume) || 0))) });

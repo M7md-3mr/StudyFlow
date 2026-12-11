@@ -4,6 +4,12 @@ All notable changes to **StudyFlow** are documented in this file.
 
 ## [5.4.0] — 2026-12-11
 ### Added
+- **Rich System Tray Right-Click Menu**: Fixed Windows right-click menu handling and added direct Tray actions for Show/Hide, Start/Pause & Reset Timer, switching views (Full Hub / Dynamic Island / Corner Clock), launching any Quick Tool (Shelf, Calculator, Guide, Periodic Table, Whiteboard), toggling Always on Top / Windows Startup, and clean Quit.
+- **Deep Performance & Memory Optimization**:
+  - Replaced continuous `filter: blur(42px)` orb passes with GPU-friendly radial gradients and froze all CSS animations & clock DOM ticks while hidden in Tray (`0%` idle GPU/CPU).
+  - Replaced eager 5-window startup pre-warming with Smart Lazy Pop-Outs + 4-minute idle auto-hibernation.
+  - Lazy-started `windows-bridge.ps1`, removed unused OCR WinRT loads, added `active`/`idle` polling pause, and added a parent-PID watchdog so zero orphan PowerShell processes remain.
+  - Trimmed 54 unused Chromium locale packs (`electronLanguages: ["en-US"]`) for smaller installers and faster installs.
 - **Silent System Tray Startup (`--startup`)**: Windows Startup launches StudyFlow quietly in the System Tray (hidden from the screen & taskbar) with all global hotkeys (`Ctrl+Shift+1..6`) ready immediately on demand; existing startup entries auto-migrate to `--startup`.
 - **Custom Liquid Glass Dropdown Menus**: Replaced all native OS `<select>` menus (`Task Category`, `Open StudyFlow As`, `Close Button Behavior`) with theme-aware Liquid Glass popovers supporting all 4 themes (`Obsidian`, `Prism`, `Clear Mist`, `Emerald`), glowing category color dots, top-layer `<dialog>` positioning, viewport auto-flip, and keyboard navigation (`↑/↓`, `Enter`, `Esc`).
 - **High-DPI Liquid Glass App Icon & Setup Sidebar**: Rebuilt Windows-native multi-resolution `icon.ico` (`16–64px` 32-bit DIB + `256px` PNG) with exact 32-bit PE resource patching and fixed NSIS shortcut descriptions.

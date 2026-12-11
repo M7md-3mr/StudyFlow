@@ -12,6 +12,9 @@
   "build": {
     "appId": "com.studyflow.widget",
     "productName": "StudyFlow",
+    "electronLanguages": [
+      "en-US"
+    ],
     "afterPack": "scripts/embed-icon.js",
     "directories": {
       "output": "dist"

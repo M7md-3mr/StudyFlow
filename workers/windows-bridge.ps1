@@ -11,7 +11,7 @@ $ErrorActionPreference = 'SilentlyContinue'
 [Console]::InputEncoding = [System.Text.Encoding]::UTF8
 
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
-Add-Type -AssemblyName System.Drawing
+$script:drawingLoaded = $false
 
 $csharp = @'
 using System;
@@ -317,15 +317,7 @@ try {
 $script:lastMediaJson = ""
 $script:lastAudioJson = ""
 $script:selectedSessionId = ""
-
-try {
-  [Windows.Storage.StorageFile, Windows.Storage, ContentType=WindowsRuntime] | Out-Null
-  [Windows.Graphics.Imaging.BitmapDecoder, Windows.Graphics.Imaging, ContentType=WindowsRuntime] | Out-Null
-  [Windows.Graphics.Imaging.SoftwareBitmap, Windows.Graphics.Imaging, ContentType=WindowsRuntime] | Out-Null
-  [Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType=WindowsRuntime] | Out-Null
-  [Windows.Media.Ocr.OcrResult, Windows.Foundation, ContentType=WindowsRuntime] | Out-Null
-  [Windows.Globalization.Language, Windows.Globalization, ContentType=WindowsRuntime] | Out-Null
-} catch {}
+$script:pollMode = "active"
 
 function Emit-Json($obj) {
   try {
@@ -335,18 +327,22 @@ function Emit-Json($obj) {
   } catch {}
 }
 
-function Emit-OcrLanguages {
-  $list = [System.Collections.Generic.List[object]]::new()
+function Test-ParentAlive {
+  if ($SelfPid -le 0) { return $true }
   try {
-    foreach ($l in [Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages) {
-      $list.Add(@{ tag = "" + $l.LanguageTag; name = "" + $l.DisplayName })
-    }
-  } catch {}
-  Emit-Json @{ type = "OCR_LANGS"; languages = $list }
+    $p = [System.Diagnostics.Process]::GetProcessById($SelfPid)
+    return ($null -ne $p -and -not $p.HasExited)
+  } catch {
+    return $false
+  }
 }
 
 function Invoke-CaptureScreen($reqId, $x, $y, $w, $h, $outPath) {
   try {
+    if (-not $script:drawingLoaded) {
+      Add-Type -AssemblyName System.Drawing
+      $script:drawingLoaded = $true
+    }
     $iw = [math]::Max(1, [int]$w)
     $ih = [math]::Max(1, [int]$h)
     $bmp = New-Object System.Drawing.Bitmap($iw, $ih, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
@@ -361,122 +357,6 @@ function Invoke-CaptureScreen($reqId, $x, $y, $w, $h, $outPath) {
     Emit-Json @{ type = "CAPTURE_RESULT"; id = $reqId; ok = $true; outPath = $outPath }
   } catch {
     Emit-Json @{ type = "CAPTURE_RESULT"; id = $reqId; ok = $false; error = "" + $_.Exception.Message }
-  }
-}
-
-function Run-OcrPass($filePath, $langTag) {
-  $file = AwaitWinRT ([Windows.Storage.StorageFile]::GetFileFromPathAsync($filePath)) ([Windows.Storage.StorageFile])
-  $stream = AwaitWinRT ($file.OpenAsync([Windows.Storage.FileAccessMode]::Read)) ([Windows.Storage.Streams.IRandomAccessStream])
-  try {
-    $decoder = AwaitWinRT ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
-    $softBmp = AwaitWinRT ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
-    $engines = @()
-    if ($langTag -and $langTag -ne "auto") {
-      try {
-        $lo = New-Object Windows.Globalization.Language($langTag)
-        $eng = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($lo)
-        if ($eng) { $engines += $eng }
-      } catch {}
-    } else {
-      $prof = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
-      if ($prof) { $engines += $prof }
-      foreach ($avail in [Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages) {
-        if ($prof -and $avail.LanguageTag -eq $prof.RecognizerLanguage.LanguageTag) { continue }
-        $e2 = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($avail)
-        if ($e2) { $engines += $e2 }
-      }
-    }
-    $bestText = ""
-    $bestLang = ""
-    $enText = ""
-    $arText = ""
-    foreach ($eng in $engines) {
-      $res = AwaitWinRT ($eng.RecognizeAsync($softBmp)) ([Windows.Media.Ocr.OcrResult])
-      $lines = @()
-      foreach ($ln in $res.Lines) { $lines += $ln.Text }
-      $rawTxt = if ($lines.Count -gt 0) { $lines -join "`n" } else { "" + $res.Text }
-      $txt = $rawTxt.Trim()
-      $tag = "" + $eng.RecognizerLanguage.LanguageTag
-      if ($langTag -ne "auto") {
-        $bestText = $txt; $bestLang = $tag; break
-      }
-      if ($tag -like "en*") { $enText = $txt }
-      elseif ($tag -like "ar*") { $arText = $txt }
-      if ($txt.Length -gt $bestText.Length) { $bestText = $txt; $bestLang = $tag }
-    }
-    if ($langTag -eq "auto") {
-      if ($arText -match "[\u0621-\u064A]") {
-        $bestText = $arText; $bestLang = "ar"
-      } elseif ($enText.Length -gt 0) {
-        $bestText = $enText; $bestLang = "en"
-      }
-    }
-    return @{ text = $bestText; lang = $bestLang }
-  } finally {
-    if ($stream) { $stream.Dispose() }
-  }
-}
-
-function New-PreprocessedOcrImage($srcPath, $invert) {
-  $src = [System.Drawing.Bitmap]::FromFile($srcPath)
-  try {
-    $scale = 1.0
-    if ($src.Width -lt 320 -or $src.Height -lt 90) { $scale = 2.0 }
-    $nw = [math]::Max(1, [int]($src.Width * $scale))
-    $nh = [math]::Max(1, [int]($src.Height * $scale))
-    $pad = 16
-    $dst = New-Object System.Drawing.Bitmap(($nw + $pad * 2), ($nh + $pad * 2), [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
-    $g = [System.Drawing.Graphics]::FromImage($dst)
-    try {
-      $g.Clear($(if ($invert) { [System.Drawing.Color]::White } else { [System.Drawing.Color]::White }))
-      $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
-      if ($invert) {
-        $cm = New-Object System.Drawing.Imaging.ColorMatrix
-        $cm.Matrix00 = -1; $cm.Matrix11 = -1; $cm.Matrix22 = -1
-        $cm.Matrix40 = 1;  $cm.Matrix41 = 1;  $cm.Matrix42 = 1
-        $ia = New-Object System.Drawing.Imaging.ImageAttributes
-        $ia.SetColorMatrix($cm)
-        $g.DrawImage($src, ([System.Drawing.Rectangle]::new($pad, $pad, $nw, $nh)), 0, 0, $src.Width, $src.Height, [System.Drawing.GraphicsUnit]::Pixel, $ia)
-        $ia.Dispose()
-      } else {
-        $g.DrawImage($src, $pad, $pad, $nw, $nh)
-      }
-    } finally {
-      $g.Dispose()
-    }
-    $outFile = Join-Path $env:TEMP ("sf-ocr-prep-" + [guid]::NewGuid().ToString("N") + ".png")
-    $dst.Save($outFile, [System.Drawing.Imaging.ImageFormat]::Png)
-    $dst.Dispose()
-    return $outFile
-  } finally {
-    $src.Dispose()
-  }
-}
-
-function Invoke-LocalOcr($reqId, $imagePath, $langTag) {
-  $prep1 = $null
-  $prep2 = $null
-  try {
-    if (-not (Test-Path -LiteralPath $imagePath)) {
-      Emit-Json @{ type = "OCR_RESULT"; id = $reqId; ok = $false; text = ""; error = "Image file not found" }
-      return
-    }
-    $prep1 = New-PreprocessedOcrImage $imagePath $false
-    $pass1 = Run-OcrPass $prep1 $langTag
-    $best = $pass1
-    if (-not $best.text -or $best.text.Length -lt 3) {
-      $prep2 = New-PreprocessedOcrImage $imagePath $true
-      $pass2 = Run-OcrPass $prep2 $langTag
-      if ($pass2.text -and $pass2.text.Length -gt $best.text.Length) {
-        $best = $pass2
-      }
-    }
-    Emit-Json @{ type = "OCR_RESULT"; id = $reqId; ok = $true; text = $best.text; lang = $best.lang }
-  } catch {
-    Emit-Json @{ type = "OCR_RESULT"; id = $reqId; ok = $false; text = ""; error = "" + $_.Exception.Message }
-  } finally {
-    if ($prep1 -and (Test-Path $prep1)) { Remove-Item -Force -ErrorAction SilentlyContinue $prep1 }
-    if ($prep2 -and (Test-Path $prep2)) { Remove-Item -Force -ErrorAction SilentlyContinue $prep2 }
   }
 }
 
@@ -643,13 +523,13 @@ function Emit-AudioState($force = $false) {
 
 Emit-MediaState $true
 Emit-AudioState $true
-Emit-OcrLanguages
 
 $tickCount = 0
 $readTask = [Console]::In.ReadLineAsync()
 
 while ($true) {
-  $hasCmd = $readTask.Wait(550)
+  $waitMs = if ($script:pollMode -eq "idle") { 4000 } else { 900 }
+  $hasCmd = $readTask.Wait($waitMs)
   if ($hasCmd) {
     $line = $readTask.Result
     if ($null -eq $line) { break }
@@ -667,21 +547,23 @@ while ($true) {
         break
       }
 
+      "SET_POLL_MODE" {
+        $nextMode = if (("" + $cmd.mode) -eq "idle") { "idle" } else { "active" }
+        $wasIdle = ($script:pollMode -eq "idle")
+        $script:pollMode = $nextMode
+        if ($nextMode -eq "active" -and $wasIdle) {
+          Emit-MediaState $true
+          Emit-AudioState $true
+        }
+      }
+
       "GET_AUDIO" {
         Emit-AudioState $true
         Emit-MediaState $true
       }
 
-      "LIST_OCR_LANGS" {
-        Emit-OcrLanguages
-      }
-
       "CAPTURE_SCREEN" {
         Invoke-CaptureScreen ("" + $cmd.id) ([int]$cmd.x) ([int]$cmd.y) ([int]$cmd.width) ([int]$cmd.height) ("" + $cmd.outPath)
-      }
-
-      "RUN_OCR" {
-        Invoke-LocalOcr ("" + $cmd.id) ("" + $cmd.imagePath) ("" + $cmd.lang)
       }
 
       "MEDIA_SELECT" {
@@ -758,10 +640,13 @@ while ($true) {
 
     if ($type -eq "SHUTDOWN") { break }
   } else {
-    $tickCount++
-    Emit-MediaState $false
-    if ($tickCount % 3 -eq 0) {
-      Emit-AudioState $false
+    if (-not (Test-ParentAlive)) { break }
+    if ($script:pollMode -eq "active") {
+      $tickCount++
+      Emit-MediaState $false
+      if ($tickCount % 3 -eq 0) {
+        Emit-AudioState $false
+      }
     }
   }
 }

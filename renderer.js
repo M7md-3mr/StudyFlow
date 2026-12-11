@@ -1027,15 +1027,24 @@ function getPinnedTask() {
     state.tasks.find((t) => !t.done) || null;
 }
 
+function reportTimerStateToMain() {
+  if (window.studyAPI && typeof window.studyAPI.reportTimerState === 'function') {
+    window.studyAPI.reportTimerState({ running: Boolean(state.running) });
+  }
+}
+
 function stopTimerIntervalOnly() {
+  const wasRunning = state.running;
   state.running = false;
   if (timerTickHandle) { clearInterval(timerTickHandle); timerTickHandle = null; }
+  if (wasRunning) reportTimerStateToMain();
 }
 
 function startTimer() {
   if (state.running) return;
   if (state.timerType === 'countdown' && state.remainingSecs <= 0) state.remainingSecs = state.durationSecs;
   state.running = true;
+  reportTimerStateToMain();
   if (state.timerType === 'countdown') {
     timerTargetMs = Date.now() + state.remainingSecs * 1000;
   } else {
@@ -3250,6 +3259,9 @@ window.studyAPI.onStartupChanged((enabled) => {
 });
 
 window.studyAPI.onWindowVisibility(({ visible, pulse }) => {
+  document.body.classList.toggle('window-hidden', !visible);
+  if (visible) startClockLoop();
+  else stopClockLoop();
   const s = getActiveSurfaceEl();
   s.classList.remove('anim-enter', 'anim-exit', 'anim-pulse');
   void s.offsetWidth;
@@ -3257,6 +3269,13 @@ window.studyAPI.onWindowVisibility(({ visible, pulse }) => {
   else if (pulse) s.classList.add('anim-pulse');
   else s.classList.add('anim-enter');
 });
+
+if (window.studyAPI.onTrayTimerAction) {
+  window.studyAPI.onTrayTimerAction((action) => {
+    if (action === 'toggle') toggleTimer();
+    else if (action === 'reset') resetTimer();
+  });
+}
 
 window.studyAPI.onWhiteboardSaved(({ name }) => {
   showToast(`Saved & copied snapshot: ${name}`);
@@ -3284,10 +3303,23 @@ window.studyAPI.onAudioMixerUpdate((data) => {
 // =========================================================
 // LIVE CLOCK & BATTERY TELEMETRY
 // =========================================================
+let clockIntervalHandle = null;
 function updateClock() {
   const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   islandClock.textContent = t;
   cornerLiveTime.textContent = t;
+}
+function startClockLoop() {
+  updateClock();
+  if (!clockIntervalHandle) {
+    clockIntervalHandle = setInterval(updateClock, 1000);
+  }
+}
+function stopClockLoop() {
+  if (clockIntervalHandle) {
+    clearInterval(clockIntervalHandle);
+    clockIntervalHandle = null;
+  }
 }
 
 async function initBattery() {
@@ -3519,8 +3551,7 @@ function initGlassSelects() {
 // =========================================================
 (async function init() {
   initGlassSelects();
-  updateClock();
-  setInterval(updateClock, 1000);
+  startClockLoop();
   initBattery();
 
   const [saved, appInfo] = await Promise.all([
@@ -3534,6 +3565,10 @@ function initGlassSelects() {
     pinBtn.classList.toggle('active', state.alwaysOnTop);
     pinBtn.title = state.alwaysOnTop ? 'Always on Top (On)' : 'Always on Top (Off)';
     setViewMode(state.viewMode, false);
+    if (appInfo.windowVisible === false) {
+      document.body.classList.add('window-hidden');
+      stopClockLoop();
+    }
   }
 
   if (saved) {
@@ -3663,6 +3698,7 @@ function initGlassSelects() {
   syncTimerModeVisibility();
   updateTimerUI();
   syncAllSliders();
-
-  window.studyAPI.refreshAudio();
+  if (!document.body.classList.contains('window-hidden')) {
+    window.studyAPI.refreshAudio();
+  }
 })();

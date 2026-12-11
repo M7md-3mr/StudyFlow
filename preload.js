@@ -30,6 +30,8 @@ contextBridge.exposeInMainWorld('studyAPI', {
   onRequestCloseFromOS: (cb) => ipcRenderer.on('request-close-from-os', () => cb()),
   onWhiteboardSaved: (cb) => ipcRenderer.on('whiteboard-saved', (_e, info) => cb(info)),
   onShelvesSynced: (cb) => ipcRenderer.on('shelves-synced', (_e, payload) => cb(payload)),
+  onTrayTimerAction: (cb) => ipcRenderer.on('tray-timer-action', (_e, action) => cb(action)),
+  reportTimerState: (info) => ipcRenderer.send('timer-state-changed', info),
 
   // Clipboard (Multi-Slot Study Clipboard)
   readClipboardText: () => ipcRenderer.invoke('read-clipboard-text'),
