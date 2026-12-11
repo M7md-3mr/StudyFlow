@@ -63,6 +63,7 @@ let clockScale = 1;
 let isQuitting = false;
 let isTransitioningVisibility = false;
 let isTimerRunning = false;
+let pcAudioBridgeEnabled = false;
 let targetOpacity = 0.96;
 let clockOpacity = 0.78;
 let bridgeWorker = null;
@@ -311,6 +312,10 @@ function scheduleBridgeIdleShutdown() {
 
 function syncBridgePollMode() {
   if (process.platform !== 'win32') return;
+  if (!pcAudioBridgeEnabled) {
+    stopWindowsBridgeImmediate();
+    return;
+  }
   const visible = Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && !mainWindow.isMinimized());
   const needsLiveMedia = visible && viewMode !== 'clock';
   if (needsLiveMedia) {
@@ -542,6 +547,7 @@ function createWindow() {
   if (typeof settings.clockOpacity === 'number') clockOpacity = Math.max(0.32, Math.min(1, settings.clockOpacity));
   if (typeof settings.islandScale === 'number') islandScale = clampScale('compact', settings.islandScale);
   if (typeof settings.clockScale === 'number') clockScale = clampScale('clock', settings.clockScale);
+  pcAudioBridgeEnabled = settings.pcAudioBridgeEnabled === true;
 
   const startPref = settings.startMode || 'last';
   if (['expanded', 'compact', 'clock'].includes(startPref)) {
@@ -838,30 +844,6 @@ function applyCustomHotkeys(hotkeys = {}) {
     }
   }
   return status;
-}
-
-function captureScreenViaBridge(x, y, width, height, outPath) {
-  return new Promise((resolve) => {
-    if (process.platform !== 'win32') {
-      resolve({ ok: false, error: 'Bridge unavailable' });
-      return;
-    }
-    if (!bridgeWorker) startWindowsBridge();
-    if (!bridgeWorker) {
-      resolve({ ok: false, error: 'Bridge unavailable' });
-      return;
-    }
-    const id = `cap-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    const timer = setTimeout(() => {
-      pendingCaptureRequests.delete(id);
-      resolve({ ok: false, error: 'Screen capture timed out' });
-    }, 6500);
-    pendingCaptureRequests.set(id, (result) => {
-      clearTimeout(timer);
-      resolve(result);
-    });
-    sendBridgeCommand({ type: 'CAPTURE_SCREEN', id, x, y, width, height, outPath });
-  });
 }
 
 // =========================================================
@@ -1238,7 +1220,25 @@ function resolveBridgeScriptPath() {
   return tempScript;
 }
 
+function stopWindowsBridgeImmediate() {
+  cancelBridgeIdleShutdown();
+  bridgePollMode = '';
+  const worker = bridgeWorker;
+  if (!worker) return;
+  bridgeWorker = null;
+  try {
+    if (worker.stdin && worker.stdin.writable) {
+      worker.stdin.write(`${JSON.stringify({ type: 'SHUTDOWN' })}\n`);
+      worker.stdin.end();
+    }
+  } catch {}
+  setTimeout(() => {
+    try { if (!worker.killed) worker.kill(); } catch {}
+  }, 500);
+}
+
 function sendBridgeCommand(payload) {
+  if (!pcAudioBridgeEnabled) return false;
   if (!bridgeWorker && payload?.type !== 'SHUTDOWN' && payload?.type !== 'SET_POLL_MODE') {
     cancelBridgeIdleShutdown();
     startWindowsBridge();
@@ -1255,7 +1255,7 @@ function sendBridgeCommand(payload) {
 }
 
 function startWindowsBridge() {
-  if (process.platform !== 'win32' || bridgeWorker) return;
+  if (process.platform !== 'win32' || bridgeWorker || !pcAudioBridgeEnabled) return;
   let scriptPath;
   try {
     scriptPath = resolveBridgeScriptPath();
@@ -1413,8 +1413,8 @@ app.whenReady().then(() => {
   resolveDataStorage();
   createWindow();
   createTray();
-  // Lazy-start Windows Media/Audio bridge ONLY when the window is actually shown (0 MB PowerShell in silent Tray boot!)
-  if (!isLaunchedAtStartup && viewMode !== 'clock') {
+  // Course-Safe default: only spawn Windows PowerShell audio bridge if user explicitly enabled it.
+  if (pcAudioBridgeEnabled && !isLaunchedAtStartup && viewMode !== 'clock') {
     startWindowsBridge();
   }
 
@@ -1559,7 +1559,24 @@ app.whenReady().then(() => {
       alwaysOnTop: isAlwaysOnTop,
       openAtLogin,
       windowVisible,
+      pcAudioBridgeEnabled,
     };
+  });
+
+  ipcMain.handle('set-pc-bridge-enabled', (_e, enabled) => {
+    pcAudioBridgeEnabled = Boolean(enabled);
+    const existing = readData() || {};
+    scheduleSave({ settings: { ...(existing.settings || {}), pcAudioBridgeEnabled } });
+    if (pcAudioBridgeEnabled) {
+      syncBridgePollMode();
+      sendBridgeCommand({ type: 'GET_AUDIO' });
+    } else {
+      stopWindowsBridgeImmediate();
+    }
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('pc-bridge-changed', pcAudioBridgeEnabled);
+    }
+    return { ok: true, enabled: pcAudioBridgeEnabled };
   });
 
   ipcMain.handle('set-open-at-login', (_e, enabled) => setOpenAtLoginSafe(enabled));
@@ -1921,7 +1938,7 @@ app.whenReady().then(() => {
   });
 
   ipcMain.on('audio-refresh', () => {
-    if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible()) {
+    if (pcAudioBridgeEnabled && mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible()) {
       sendBridgeCommand({ type: 'GET_AUDIO' });
     }
   });

@@ -1482,6 +1482,12 @@ body.window-hidden *::after {
   gap: 8px;
 }
 
+.media-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .media-source-row {
   display: flex;
   align-items: center;

@@ -4,6 +4,7 @@ All notable changes to **StudyFlow** are documented in this file.
 
 ## [5.4.0] — 2026-12-11
 ### Added
+- **Course-Safe Default (Zero Background PowerShell / Process Queries)**: Disabled automatic PowerShell Audio Bridge spawning at startup and during Corner Clock ↔ Dynamic Island/Hub resizing (`0` `powershell.exe` / `csc.exe` / process enumeration calls by default). Added an optional `PC Media & App Audio Bridge` toggle in Settings and the Audio tab so StudyFlow runs seamlessly alongside protected course platforms.
 - **Rich System Tray Right-Click Menu**: Fixed Windows right-click menu handling and added direct Tray actions for Show/Hide, Start/Pause & Reset Timer, switching views (Full Hub / Dynamic Island / Corner Clock), launching any Quick Tool (Shelf, Calculator, Guide, Periodic Table, Whiteboard), toggling Always on Top / Windows Startup, and clean Quit.
 - **Deep Performance & Memory Optimization**:
   - Replaced continuous `filter: blur(42px)` orb passes with GPU-friendly radial gradients and froze all CSS animations & clock DOM ticks while hidden in Tray (`0%` idle GPU/CPU).

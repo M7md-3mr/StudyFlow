@@ -93,7 +93,7 @@ const state = {
   activeShelfId: 'shelf-physics',
 
   // Audio Decks + Multi-Shelf Audio Groups
-  islandAudioDeck: 'pc',
+  islandAudioDeck: 'local',
   pcMedia: {
     running: false, playing: false, activeSessionId: '', appId: '',
     title: '', artist: '', display: '', position: 0, duration: 0, canSeek: false, sessions: [],
@@ -139,6 +139,7 @@ const state = {
     startMode: 'last',
     closeAction: 'ask',
     alwaysOnTop: true,
+    pcAudioBridgeEnabled: false,
     lastViewMode: 'compact',
     hotkeysVersion: 7,
     hotkeys: { ...DEFAULT_HOTKEYS },
@@ -271,6 +272,7 @@ const shelfItemsList = document.getElementById('shelf-items-list');
 // Audio Tab
 const hubMediaSource = document.getElementById('hub-media-source');
 const hubMediaStatus = document.getElementById('hub-media-status');
+const pcBridgeQuickBtn = document.getElementById('pc-bridge-quick-btn');
 const refreshAudioBtn = document.getElementById('refresh-audio-btn');
 const mediaSessionsBar = document.getElementById('media-sessions-bar');
 const hubMediaTitle = document.getElementById('hub-media-title');
@@ -384,6 +386,7 @@ const dailyGoalInput = document.getElementById('daily-goal-input');
 const startModeSelect = document.getElementById('start-mode-select');
 const closeActionSelect = document.getElementById('close-action-select');
 const startupToggle = document.getElementById('startup-toggle');
+const pcBridgeToggle = document.getElementById('pc-bridge-toggle');
 const hkButtons = {
   shelf: document.getElementById('hk-shelf'),
   calc: document.getElementById('hk-calc'),
@@ -1575,10 +1578,66 @@ document.addEventListener('drop', (e) => e.preventDefault());
 // =========================================================
 // AUDIO CONTROL CENTER (FIXED 1-CLICK SEEK + MIXER + LOCAL)
 // =========================================================
+function syncPcBridgeUI() {
+  const on = Boolean(state.settings.pcAudioBridgeEnabled);
+  if (pcBridgeToggle) pcBridgeToggle.checked = on;
+  if (pcBridgeQuickBtn) {
+    pcBridgeQuickBtn.textContent = on ? 'Bridge: On' : 'Bridge: Off';
+    pcBridgeQuickBtn.classList.toggle('accent-pill', on);
+  }
+}
+
+async function applyPcBridgeSetting(want) {
+  const next = Boolean(want);
+  state.settings.pcAudioBridgeEnabled = next;
+  syncPcBridgeUI();
+  const res = await window.studyAPI.setPcBridgeEnabled(next);
+  if (!res?.ok) {
+    state.settings.pcAudioBridgeEnabled = !next;
+    syncPcBridgeUI();
+    showToast('Could not update PC Media Bridge');
+    return;
+  }
+  if (!next) {
+    state.pcMedia = {
+      running: false, playing: false, activeSessionId: '', appId: '',
+      title: '', artist: '', display: '', position: 0, duration: 0, canSeek: false, sessions: [],
+    };
+    state.audioMixer = { masterVolume: 100, masterMuted: false, apps: [] };
+    if (state.islandAudioDeck === 'pc') state.islandAudioDeck = 'local';
+  }
+  updatePcMediaUI();
+  updateAudioMixerUI();
+  updateIslandAudioBar();
+  showToast(next ? 'PC Media & App Mixer enabled' : 'Course-Safe Mode: PC Bridge turned off');
+}
+
 function updatePcMediaUI() {
   const m = state.pcMedia;
+  const bridgeOn = Boolean(state.settings.pcAudioBridgeEnabled);
   const label = formatAppName(m.appId);
   const badgeCls = getSourceBadgeClass(m.appId);
+
+  syncPcBridgeUI();
+
+  if (!bridgeOn) {
+    hubMediaSource.textContent = 'PC Media';
+    hubMediaSource.className = 'media-source';
+    hubMediaStatus.textContent = 'Safe Mode';
+    hubMediaTitle.textContent = 'Course-Safe Mode Active (Bridge Off)';
+    hubMediaArtist.textContent = 'My Audio & Ambience run 100% offline • Click Bridge: Off above if you need PC controls';
+    pcPlayBtn.innerHTML = ICONS.play;
+    mediaSessionsBar.innerHTML = '';
+    mediaSessionsBar.classList.add('hidden');
+    pcSeekSlider.disabled = true;
+    pcSeekSlider.value = '0';
+    syncSlider(pcSeekSlider);
+    pcTimeCur.textContent = '0:00';
+    pcTimeDur.textContent = '0:00';
+    updateAudioLiveIndicator();
+    updateIslandAudioBar();
+    return;
+  }
 
   hubMediaSource.textContent = m.running ? label : 'PC Media';
   hubMediaSource.className = `media-source ${m.running ? badgeCls : ''}`.trim();
@@ -1631,6 +1690,13 @@ function updateAudioMixerUI() {
   masterMuteBtn.classList.toggle('muted', masterMuted);
 
   appMixerList.innerHTML = '';
+  if (!state.settings.pcAudioBridgeEnabled) {
+    const empty = document.createElement('div');
+    empty.className = 'mixer-empty';
+    empty.textContent = 'Course-Safe Mode active (0 background PowerShell processes). Turn on Bridge above to control external app volumes.';
+    appMixerList.appendChild(empty);
+    return;
+  }
   if (!apps || apps.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'mixer-empty';
@@ -1909,6 +1975,16 @@ function updateIslandAudioBar() {
     return;
   }
   const m = state.pcMedia;
+  if (!state.settings.pcAudioBridgeEnabled) {
+    islandAudioModeBtn.textContent = 'PC (Off)';
+    islandAudioModeBtn.className = 'media-source no-drag';
+    islandMediaTitle.textContent = 'Safe Mode — Click badge for My Audio / Ambience';
+    mediaEq.classList.remove('playing');
+    islandPlayMediaBtn.innerHTML = ICONS.playXs;
+    islandMuteBtn.innerHTML = ICONS.volOnXs;
+    islandMuteBtn.classList.remove('muted');
+    return;
+  }
   const label = m.running ? formatAppName(m.appId) : 'PC Media';
   islandAudioModeBtn.textContent = label;
   islandAudioModeBtn.className = `media-source ${m.running ? getSourceBadgeClass(m.appId) : ''} no-drag`.trim();
@@ -2649,7 +2725,17 @@ shelfDeleteBtn.addEventListener('click', () => {
 });
 
 // Audio Events (FIXED 1-Click Seek!)
-refreshAudioBtn.addEventListener('click', () => { window.studyAPI.refreshAudio(); showToast('Audio refreshed'); });
+if (pcBridgeQuickBtn) {
+  pcBridgeQuickBtn.addEventListener('click', () => applyPcBridgeSetting(!state.settings.pcAudioBridgeEnabled));
+}
+refreshAudioBtn.addEventListener('click', () => {
+  if (!state.settings.pcAudioBridgeEnabled) {
+    showToast('Course-Safe Mode: enable Bridge first if you need PC Media');
+    return;
+  }
+  window.studyAPI.refreshAudio();
+  showToast('Audio refreshed');
+});
 pcPlayBtn.addEventListener('click', () => window.studyAPI.mediaCommand({ action: 'PLAY_PAUSE' }));
 pcPrevBtn.addEventListener('click', () => window.studyAPI.mediaCommand({ action: 'PREV' }));
 pcNextBtn.addEventListener('click', () => window.studyAPI.mediaCommand({ action: 'NEXT' }));
@@ -2846,8 +2932,9 @@ ambienceStopAllBtn.addEventListener('click', stopAllAmbience);
 
 // Dynamic Island Audio Bar Events
 islandAudioModeBtn.addEventListener('click', () => {
-  const order = ['pc', 'local', 'ambience'];
-  state.islandAudioDeck = order[(order.indexOf(state.islandAudioDeck) + 1) % order.length];
+  const order = state.settings.pcAudioBridgeEnabled ? ['pc', 'local', 'ambience'] : ['local', 'ambience'];
+  const curIdx = order.indexOf(state.islandAudioDeck);
+  state.islandAudioDeck = order[(curIdx + 1) % order.length];
   updateIslandAudioBar();
   showToast(`Audio deck: ${({ pc: 'PC Media', local: 'My Audio', ambience: 'Ambience' })[state.islandAudioDeck]}`);
 });
@@ -3096,6 +3183,7 @@ settingsBtn.addEventListener('click', async () => {
   syncGlassSelect(startModeSelect);
   syncGlassSelect(closeActionSelect);
   startupToggle.checked = Boolean(info?.openAtLogin);
+  if (pcBridgeToggle) pcBridgeToggle.checked = Boolean(state.settings.pcAudioBridgeEnabled);
 
   recordingHotkeyKey = null;
   syncHotkeyUI();
@@ -3206,6 +3294,10 @@ startupToggle.addEventListener('change', async () => {
   else showToast(startupToggle.checked ? 'Will start quietly in System Tray with Windows' : 'Removed from startup');
 });
 
+if (pcBridgeToggle) {
+  pcBridgeToggle.addEventListener('change', () => applyPcBridgeSetting(pcBridgeToggle.checked));
+}
+
 resetHotkeysBtn.addEventListener('click', async () => {
   recordingHotkeyKey = null;
   await applyAndSaveHotkeys({ ...DEFAULT_HOTKEYS }, 'Restored default shortcuts (Ctrl+Shift+1–6)');
@@ -3257,6 +3349,13 @@ window.studyAPI.onAlwaysOnTopChanged((flag) => {
 window.studyAPI.onStartupChanged((enabled) => {
   if (startupToggle) startupToggle.checked = Boolean(enabled);
 });
+
+if (window.studyAPI.onPcBridgeChanged) {
+  window.studyAPI.onPcBridgeChanged((enabled) => {
+    state.settings.pcAudioBridgeEnabled = Boolean(enabled);
+    syncPcBridgeUI();
+  });
+}
 
 window.studyAPI.onWindowVisibility(({ visible, pulse }) => {
   document.body.classList.toggle('window-hidden', !visible);
@@ -3698,7 +3797,8 @@ function initGlassSelects() {
   syncTimerModeVisibility();
   updateTimerUI();
   syncAllSliders();
-  if (!document.body.classList.contains('window-hidden')) {
+  syncPcBridgeUI();
+  if (state.settings.pcAudioBridgeEnabled && !document.body.classList.contains('window-hidden')) {
     window.studyAPI.refreshAudio();
   }
 })();

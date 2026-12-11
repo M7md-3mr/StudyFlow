@@ -66,6 +66,8 @@ contextBridge.exposeInMainWorld('studyAPI', {
   mediaCommand: (payload) => ipcRenderer.send('media-command', payload),
   mediaSelectSession: (sessionId) => ipcRenderer.send('media-select-session', sessionId),
   onMediaUpdate: (cb) => ipcRenderer.on('media-update', (_e, data) => cb(data)),
+  setPcBridgeEnabled: (enabled) => ipcRenderer.invoke('set-pc-bridge-enabled', enabled),
+  onPcBridgeChanged: (cb) => ipcRenderer.on('pc-bridge-changed', (_e, enabled) => cb(enabled)),
   refreshAudio: () => ipcRenderer.send('audio-refresh'),
   setMasterVolume: (volume) => ipcRenderer.send('audio-set-master-volume', volume),
   setMasterMute: (muted) => ipcRenderer.send('audio-set-master-mute', muted),

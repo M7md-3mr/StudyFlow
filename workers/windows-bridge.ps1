@@ -327,39 +327,6 @@ function Emit-Json($obj) {
   } catch {}
 }
 
-function Test-ParentAlive {
-  if ($SelfPid -le 0) { return $true }
-  try {
-    $p = [System.Diagnostics.Process]::GetProcessById($SelfPid)
-    return ($null -ne $p -and -not $p.HasExited)
-  } catch {
-    return $false
-  }
-}
-
-function Invoke-CaptureScreen($reqId, $x, $y, $w, $h, $outPath) {
-  try {
-    if (-not $script:drawingLoaded) {
-      Add-Type -AssemblyName System.Drawing
-      $script:drawingLoaded = $true
-    }
-    $iw = [math]::Max(1, [int]$w)
-    $ih = [math]::Max(1, [int]$h)
-    $bmp = New-Object System.Drawing.Bitmap($iw, $ih, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
-    $g = [System.Drawing.Graphics]::FromImage($bmp)
-    try {
-      $g.CopyFromScreen([int]$x, [int]$y, 0, 0, ([System.Drawing.Size]::new($iw, $ih)), [System.Drawing.CopyPixelOperation]::SourceCopy)
-      $bmp.Save($outPath, [System.Drawing.Imaging.ImageFormat]::Png)
-    } finally {
-      $g.Dispose()
-      $bmp.Dispose()
-    }
-    Emit-Json @{ type = "CAPTURE_RESULT"; id = $reqId; ok = $true; outPath = $outPath }
-  } catch {
-    Emit-Json @{ type = "CAPTURE_RESULT"; id = $reqId; ok = $false; error = "" + $_.Exception.Message }
-  }
-}
-
 function Get-AllMediaSessions {
   if ($null -eq $script:mgr) { return @() }
   try {
@@ -562,10 +529,6 @@ while ($true) {
         Emit-MediaState $true
       }
 
-      "CAPTURE_SCREEN" {
-        Invoke-CaptureScreen ("" + $cmd.id) ([int]$cmd.x) ([int]$cmd.y) ([int]$cmd.width) ([int]$cmd.height) ("" + $cmd.outPath)
-      }
-
       "MEDIA_SELECT" {
         $script:selectedSessionId = "" + $cmd.sessionId
         Emit-MediaState $true
@@ -640,7 +603,6 @@ while ($true) {
 
     if ($type -eq "SHUTDOWN") { break }
   } else {
-    if (-not (Test-ParentAlive)) { break }
     if ($script:pollMode -eq "active") {
       $tickCount++
       Emit-MediaState $false
