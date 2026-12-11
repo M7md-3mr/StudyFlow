@@ -123,7 +123,7 @@ Download the latest Windows binaries from the **[Releases](https://github.com/M7
 
 | Package | Best For | Data Storage | Windows Startup |
 | :--- | :--- | :--- | :--- |
-| **`StudyFlow-Setup-5.4.0.exe`** | Daily installation on your PC | `%APPDATA%\studyflow\` | Enabled automatically on first launch (toggle anytime in System Tray or Settings) |
+| **`StudyFlow-Setup-5.4.0.exe`** | Daily installation on your PC | `%APPDATA%\studyflow\` | Starts quietly in System Tray on boot (all hotkeys active; toggle anytime in Tray or Settings) |
 | **`StudyFlow-Portable-5.4.0.exe`** | USB / zero-install / quick testing | `StudyFlow-Data/` next to `.exe` | Optional (toggle anytime in System Tray or Settings) |
 
 > **System Requirements**: Windows 10 or Windows 11 (64-bit). No internet connection required after download.

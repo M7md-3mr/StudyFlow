@@ -3194,7 +3194,7 @@ closeActionSelect.addEventListener('change', () => { state.settings.closeAction 
 startupToggle.addEventListener('change', async () => {
   const res = await window.studyAPI.setOpenAtLogin(startupToggle.checked);
   if (!res?.ok) { startupToggle.checked = !startupToggle.checked; showToast('Could not update startup setting'); }
-  else showToast(startupToggle.checked ? 'Will launch with Windows' : 'Removed from startup');
+  else showToast(startupToggle.checked ? 'Will start quietly in System Tray with Windows' : 'Removed from startup');
 });
 
 resetHotkeysBtn.addEventListener('click', async () => {

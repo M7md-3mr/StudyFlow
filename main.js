@@ -33,6 +33,11 @@ function clampScale(mode, val) {
   return 1;
 }
 
+// Startup-silent flag: when Windows launches StudyFlow at login with --startup,
+// keep mainWindow hidden in System Tray so tools open on demand via hotkeys.
+const STARTUP_ARGS = ['--startup'];
+const isLaunchedAtStartup = process.argv.includes('--startup') || process.argv.includes('--hidden');
+
 // Enforce single instance so re-opening reveals the existing window
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) {
@@ -437,13 +442,20 @@ function applyViewModeResize(nextMode, opts = {}) {
 function toggleMainViewMode(targetMode) {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   const safe = ['expanded', 'compact', 'clock'].includes(targetMode) ? targetMode : 'compact';
-  if (mainWindow.isVisible() && !mainWindow.isMinimized() && viewMode === safe) {
+  const wasVisible = mainWindow.isVisible() && !mainWindow.isMinimized();
+  if (wasVisible && viewMode === safe) {
     hideWindowSmooth();
     return;
   }
+  const modeChanged = viewMode !== safe;
   applyViewModeResize(safe, { fromHotkey: true });
   mainWindow.webContents.send('switch-view-from-main', safe);
-  showWindowSmooth();
+  if (!wasVisible && modeChanged) {
+    // Allow 1 frame for the hidden renderer to swap DOM before revealing (avoids flashing full hub)
+    setTimeout(() => showWindowSmooth(), 35);
+  } else {
+    showWindowSmooth();
+  }
 }
 
 function createWindow() {
@@ -495,6 +507,7 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
+      backgroundThrottling: false,
     },
   });
 
@@ -504,15 +517,24 @@ function createWindow() {
 
   mainWindow.loadFile(path.join(__dirname, 'index.html'));
 
-  let initialShown = false;
-  const revealInitial = () => {
-    if (initialShown || !mainWindow || mainWindow.isDestroyed()) return;
-    initialShown = true;
-    showWindowSmooth();
-  };
-  mainWindow.once('ready-to-show', revealInitial);
-  mainWindow.webContents.once('did-finish-load', () => setTimeout(revealInitial, 40));
-  setTimeout(revealInitial, 900);
+  if (!isLaunchedAtStartup) {
+    let initialShown = false;
+    const revealInitial = () => {
+      if (initialShown || !mainWindow || mainWindow.isDestroyed()) return;
+      initialShown = true;
+      showWindowSmooth();
+    };
+    mainWindow.once('ready-to-show', revealInitial);
+    mainWindow.webContents.once('did-finish-load', () => setTimeout(revealInitial, 40));
+    setTimeout(revealInitial, 900);
+  } else {
+    mainWindow.webContents.once('did-finish-load', () => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('window-visibility', { visible: false });
+      }
+      rebuildTrayMenu();
+    });
+  }
 
   let moveTimer = null;
   mainWindow.on('moved', () => {
@@ -887,18 +909,48 @@ function toggleScreenOverlay() {
   openScreenOverlay();
 }
 
+function getStartupTargetExe() {
+  return process.env.PORTABLE_EXECUTABLE_FILE || process.execPath;
+}
+
+function hasSilentStartupEntry() {
+  try {
+    const targetExe = getStartupTargetExe();
+    return Boolean(app.getLoginItemSettings({ path: targetExe, args: STARTUP_ARGS }).openAtLogin);
+  } catch {
+    return false;
+  }
+}
+
 function getOpenAtLoginStatus() {
-  try { return Boolean(app.getLoginItemSettings().openAtLogin); } catch { return false; }
+  try {
+    const targetExe = getStartupTargetExe();
+    if (app.getLoginItemSettings({ path: targetExe, args: STARTUP_ARGS }).openAtLogin) return true;
+    return Boolean(app.getLoginItemSettings({ path: targetExe }).openAtLogin);
+  } catch {
+    return false;
+  }
 }
 
 function setOpenAtLoginSafe(enabled) {
   const want = Boolean(enabled);
   try {
-    const targetExe = process.env.PORTABLE_EXECUTABLE_FILE || process.execPath;
-    app.setLoginItemSettings({ openAtLogin: want, path: targetExe });
+    const targetExe = getStartupTargetExe();
+    if (want) {
+      app.setLoginItemSettings({ openAtLogin: true, path: targetExe, args: STARTUP_ARGS });
+    } else {
+      // Clear both new (--startup) and legacy (no-args) login entries cleanly
+      app.setLoginItemSettings({ openAtLogin: false, path: targetExe, args: STARTUP_ARGS });
+      app.setLoginItemSettings({ openAtLogin: false, path: targetExe });
+    }
     const existing = readData() || {};
     scheduleSave({
-      settings: { ...(existing.settings || {}), openAtLogin: want, startupInitialized: true },
+      settings: {
+        ...(existing.settings || {}),
+        openAtLogin: want,
+        startupInitialized: true,
+        startupTrayOnlyMigrated: true,
+      },
     });
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('startup-changed', want);
@@ -985,7 +1037,7 @@ function rebuildTrayMenu() {
       },
     },
     {
-      label: 'Start with Windows',
+      label: 'Start with Windows (Tray)',
       type: 'checkbox',
       checked: openAtLogin,
       click: (item) => setOpenAtLoginSafe(item.checked),
@@ -1171,7 +1223,12 @@ async function performCleanQuit() {
   app.exit(0);
 }
 
-app.on('second-instance', () => showWindowSmooth());
+app.on('second-instance', (_event, commandLine = []) => {
+  if (Array.isArray(commandLine) && (commandLine.includes('--startup') || commandLine.includes('--hidden'))) {
+    return;
+  }
+  showWindowSmooth();
+});
 
 app.whenReady().then(() => {
   if (!gotSingleInstanceLock) return;
@@ -1196,9 +1253,14 @@ app.whenReady().then(() => {
     });
   }
 
-  // Installed Setup builds enable Windows Startup automatically on first run (toggleable anytime from Tray or Settings)
-  if (!isPortableStorage && app.isPackaged && savedInit?.settings?.startupInitialized !== true) {
-    setOpenAtLoginSafe(true);
+  // Installed Setup builds enable Windows Startup (tray-only) automatically on first run;
+  // also migrate existing startup entries to pass --startup so boot stays quietly in System Tray.
+  if (app.isPackaged) {
+    if (!isPortableStorage && savedInit?.settings?.startupInitialized !== true) {
+      setOpenAtLoginSafe(true);
+    } else if (getOpenAtLoginStatus() && !hasSilentStartupEntry()) {
+      setOpenAtLoginSafe(true);
+    }
   }
 
   function broadcastShelvesSync(shelves, activeShelfId, senderId = -1) {

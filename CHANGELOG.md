@@ -4,7 +4,9 @@ All notable changes to **StudyFlow** are documented in this file.
 
 ## [5.4.0] — 2026-12-11
 ### Added
+- **Silent System Tray Startup (`--startup`)**: Windows Startup launches StudyFlow quietly in the System Tray (hidden from the screen & taskbar) with all global hotkeys (`Ctrl+Shift+1..6`) ready immediately on demand; existing startup entries auto-migrate to `--startup`.
 - **Custom Liquid Glass Dropdown Menus**: Replaced all native OS `<select>` menus (`Task Category`, `Open StudyFlow As`, `Close Button Behavior`) with theme-aware Liquid Glass popovers supporting all 4 themes (`Obsidian`, `Prism`, `Clear Mist`, `Emerald`), glowing category color dots, top-layer `<dialog>` positioning, viewport auto-flip, and keyboard navigation (`↑/↓`, `Enter`, `Esc`).
+- **High-DPI Liquid Glass App Icon & Setup Sidebar**: Rebuilt Windows-native multi-resolution `icon.ico` (`16–64px` 32-bit DIB + `256px` PNG) with exact 32-bit PE resource patching and fixed NSIS shortcut descriptions.
 
 ## [5.3.0] — 2026-12-11
 ### Added
