@@ -1,640 +1,488 @@
-(function (global) {
-  const CONSTANTS = {
-    pi: Math.PI,
-    e: Math.E,
-    mu0: 4 * Math.PI * 1e-7,
-    eps0: 8.8541878128e-12,
-    c: 299792458,
-    h: 6.62607015e-34,
-    hbar: 1.054571817e-34,
-    g: 9.80665,
-    G: 6.6743e-11,
-    kb: 1.380649e-23,
-    k: 1.380649e-23,
-    na: 6.02214076e23,
-    qe: 1.602176634e-19,
-    me: 9.1093837015e-31,
-    mp: 1.67262192369e-27,
-    r: 8.314462618,
-  };
-
-  function gcdNum(a, b) {
-    let x = Math.abs(Math.round(a)), y = Math.abs(Math.round(b));
-    while (y) { const t = y; y = x % y; x = t; }
-    return x;
-  }
-
-  function nCr(n, r) {
-    if (n < 0 || r < 0 || r > n || Math.floor(n) !== n || Math.floor(r) !== r) throw new Error('nCr requires integers 0 ≤ r ≤ n');
-    return factorial(n) / (factorial(r) * factorial(n - r));
-  }
-
-  function nPr(n, r) {
-    if (n < 0 || r < 0 || r > n || Math.floor(n) !== n || Math.floor(r) !== r) throw new Error('nPr requires integers 0 ≤ r ≤ n');
-    return factorial(n) / factorial(n - r);
-  }
-
-  function factorial(n) {
-    if (!Number.isFinite(n) || n < 0 || Math.floor(n) !== n || n > 170) {
-      throw new Error('Factorial requires integer 0..170');
-    }
-    let res = 1;
-    for (let i = 2; i <= n; i++) res *= i;
-    return res;
-  }
-
-  function tokenize(expr) {
-    const tokens = [];
-    let i = 0;
-    const s = String(expr || '').replace(/\*\*/g, '^').replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/π/g, 'pi');
-    while (i < s.length) {
-      const ch = s[i];
-      if (/\s/.test(ch)) { i++; continue; }
-      if (/[0-9.]/.test(ch)) {
-        let numStr = '';
-        while (i < s.length && /[0-9.]/.test(s[i])) numStr += s[i++];
-        if (i < s.length && (s[i] === 'e' || s[i] === 'E')) {
-          const next = s[i + 1];
-          const next2 = s[i + 2];
-          if (/[0-9]/.test(next) || ((next === '+' || next === '-') && /[0-9]/.test(next2))) {
-            numStr += s[i++];
-            if (s[i] === '+' || s[i] === '-') numStr += s[i++];
-            while (i < s.length && /[0-9]/.test(s[i])) numStr += s[i++];
-          }
-        }
-        const val = Number(numStr);
-        if (Number.isNaN(val)) throw new Error(`Invalid number: ${numStr}`);
-        tokens.push({ type: 'num', value: val });
-        continue;
-      }
-      if (/[a-zA-Z_]/.test(ch)) {
-        let id = '';
-        while (i < s.length && /[a-zA-Z0-9_]/.test(s[i])) id += s[i++];
-        tokens.push({ type: 'id', value: id });
-        continue;
-      }
-      if ('+-*/^()!,%'.includes(ch)) {
-        tokens.push({ type: 'op', value: ch });
-        i++;
-        continue;
-      }
-      throw new Error(`Unexpected symbol "${ch}"`);
-    }
-
-    // Insert implicit multiplication (e.g., 2pi, 4(3+1), (2)(3), 2sin(30))
-    const expanded = [];
-    for (let k = 0; k < tokens.length; k++) {
-      const cur = tokens[k];
-      const prev = expanded[expanded.length - 1];
-      if (prev) {
-        const prevEndsValue = prev.type === 'num' || (prev.type === 'op' && (prev.value === ')' || prev.value === '!' || prev.value === '%'));
-        const curStartsValue = cur.type === 'num' || cur.type === 'id' || (cur.type === 'op' && cur.value === '(');
-        if (prevEndsValue && curStartsValue) {
-          expanded.push({ type: 'op', value: '*' });
-        }
-      }
-      expanded.push(cur);
-    }
-    return expanded;
-  }
-
-  function evaluateReal(expr, opts = {}) {
-    const useDeg = opts.deg !== false;
-    const vars = opts.vars || {};
-    const ans = typeof opts.ans === 'number' ? opts.ans : 0;
-    const tokens = tokenize(expr);
-    if (tokens.length === 0) throw new Error('Empty expression');
-    let pos = 0;
-
-    const toRad = (v) => (useDeg ? (v * Math.PI) / 180 : v);
-    const fromRad = (v) => (useDeg ? (v * 180) / Math.PI : v);
-
-    const FUNCS = {
-      sin: (x) => Math.sin(toRad(x)),
-      cos: (x) => Math.cos(toRad(x)),
-      tan: (x) => Math.tan(toRad(x)),
-      asin: (x) => fromRad(Math.asin(x)),
-      acos: (x) => fromRad(Math.acos(x)),
-      atan: (x) => fromRad(Math.atan(x)),
-      sinh: Math.sinh,
-      cosh: Math.cosh,
-      tanh: Math.tanh,
-      ln: Math.log,
-      log: Math.log10,
-      log10: Math.log10,
-      log2: Math.log2,
-      sqrt: Math.sqrt,
-      cbrt: Math.cbrt,
-      abs: Math.abs,
-      exp: Math.exp,
-      floor: Math.floor,
-      ceil: Math.ceil,
-      round: Math.round,
-    };
-
-    const MULTI_FUNCS = {
-      ncr: (a, b) => nCr(a, b),
-      npr: (a, b) => nPr(a, b),
-      logb: (x, b) => Math.log(x) / Math.log(b),
-      mod: (a, b) => ((a % b) + b) % b,
-      min: (...args) => Math.min(...args),
-      max: (...args) => Math.max(...args),
-      gcd: (a, b) => gcdNum(a, b),
-      pow: (a, b) => Math.pow(a, b),
-    };
-
-    function peek() { return tokens[pos]; }
-    function consume() { return tokens[pos++]; }
-
-    function parseExpr() {
-      let left = parseTerm();
-      while (peek() && peek().type === 'op' && (peek().value === '+' || peek().value === '-')) {
-        const op = consume().value;
-        const right = parseTerm();
-        left = op === '+' ? left + right : left - right;
-      }
-      return left;
-    }
-
-    function parseTerm() {
-      let left = parseUnary();
-      while (peek() && peek().type === 'op' && (peek().value === '*' || peek().value === '/')) {
-        const op = consume().value;
-        const right = parseUnary();
-        left = op === '*' ? left * right : left / right;
-      }
-      return left;
-    }
-
-    function parseUnary() {
-      if (peek() && peek().type === 'op' && (peek().value === '+' || peek().value === '-')) {
-        const op = consume().value;
-        const val = parseUnary();
-        return op === '-' ? -val : val;
-      }
-      return parsePower();
-    }
-
-    function parsePower() {
-      let base = parsePostfix();
-      if (peek() && peek().type === 'op' && peek().value === '^') {
-        consume();
-        const exp = parseUnary();
-        return Math.pow(base, exp);
-      }
-      return base;
-    }
-
-    function parsePostfix() {
-      let val = parsePrimary();
-      while (peek() && peek().type === 'op' && (peek().value === '!' || peek().value === '%')) {
-        const op = consume().value;
-        val = op === '!' ? factorial(val) : val / 100;
-      }
-      return val;
-    }
-
-    function parsePrimary() {
-      const t = peek();
-      if (!t) throw new Error('Unexpected end of expression');
-      if (t.type === 'num') { consume(); return t.value; }
-      if (t.type === 'op' && t.value === '(') {
-        consume();
-        const v = parseExpr();
-        if (!peek() || peek().value !== ')') throw new Error('Missing closing ")"');
-        consume();
-        return v;
-      }
-      if (t.type === 'id') {
-        consume();
-        const lower = t.value.toLowerCase();
-        if (peek() && peek().type === 'op' && peek().value === '(') {
-          consume();
-          const args = [parseExpr()];
-          while (peek() && peek().type === 'op' && peek().value === ',') {
-            consume();
-            args.push(parseExpr());
-          }
-          if (!peek() || peek().value !== ')') throw new Error(`Missing ")" after ${t.value}`);
-          consume();
-          if (MULTI_FUNCS[lower]) return MULTI_FUNCS[lower](...args);
-          if (!FUNCS[lower]) throw new Error(`Unknown function: ${t.value}`);
-          if (args.length !== 1) throw new Error(`${t.value}() expects 1 argument`);
-          return FUNCS[lower](args[0]);
-        }
-        if (lower === 'ans') return ans;
-        if (Object.prototype.hasOwnProperty.call(vars, t.value)) return vars[t.value];
-        if (Object.prototype.hasOwnProperty.call(vars, lower)) return vars[lower];
-        if (t.value === 'G') return CONSTANTS.G;
-        if (Object.prototype.hasOwnProperty.call(CONSTANTS, lower)) return CONSTANTS[lower];
-        throw new Error(`Unknown identifier: ${t.value}`);
-      }
-      throw new Error(`Unexpected token: ${t.value}`);
-    }
-
-    const result = parseExpr();
-    if (pos < tokens.length) throw new Error(`Unexpected token: ${tokens[pos].value}`);
-    if (!Number.isFinite(result)) throw new Error('Result is undefined or infinite');
-    return result;
-  }
-
-  function formatNumber(n) {
-    if (!Number.isFinite(n)) return 'NaN';
-    if (Math.abs(n) < 1e-13) return '0';
-    if (Math.abs(n) >= 1e9 || (Math.abs(n) > 0 && Math.abs(n) < 1e-4)) {
-      return n.toExponential(6).replace(/\.?0+e/, 'e');
-    }
-    return Number(n.toPrecision(10)).toString();
-  }
-
-  // Complex Arithmetic Engine (a + bi / j)
-  const C = {
-    add: (a, b) => ({ re: a.re + b.re, im: a.im + b.im }),
-    sub: (a, b) => ({ re: a.re - b.re, im: a.im - b.im }),
-    mul: (a, b) => ({ re: a.re * b.re - a.im * b.im, im: a.re * b.im + a.im * b.re }),
-    div: (a, b) => {
-      const den = b.re * b.re + b.im * b.im;
-      if (den === 0) throw new Error('Division by zero');
-      return { re: (a.re * b.re + a.im * b.im) / den, im: (a.im * b.re - a.re * b.im) / den };
-    },
-    pow: (a, b) => {
-      const r = Math.hypot(a.re, a.im);
-      const th = Math.atan2(a.im, a.re);
-      if (r === 0) return { re: 0, im: 0 };
-      const lnR = Math.log(r);
-      const mag = Math.exp(b.re * lnR - b.im * th);
-      const ang = b.im * lnR + b.re * th;
-      return { re: mag * Math.cos(ang), im: mag * Math.sin(ang) };
-    },
-    fmt: (z) => {
-      const re = Math.abs(z.re) < 1e-11 ? 0 : z.re;
-      const im = Math.abs(z.im) < 1e-11 ? 0 : z.im;
-      if (im === 0) return formatNumber(re);
-      if (re === 0) return `${formatNumber(im)}i`;
-      return `${formatNumber(re)} ${im >= 0 ? '+' : '-'} ${formatNumber(Math.abs(im))}i`;
-    },
-  };
-
-  function evaluateComplex(expr) {
-    const tokens = tokenize(expr);
-    if (!tokens.length) throw new Error('Empty complex expression');
-    let pos = 0;
-    const peek = () => tokens[pos];
-    const consume = () => tokens[pos++];
-
-    function parseE() {
-      let l = parseT();
-      while (peek() && peek().type === 'op' && (peek().value === '+' || peek().value === '-')) {
-        const op = consume().value;
-        const r = parseT();
-        l = op === '+' ? C.add(l, r) : C.sub(l, r);
-      }
-      return l;
-    }
-    function parseT() {
-      let l = parseU();
-      while (peek() && peek().type === 'op' && (peek().value === '*' || peek().value === '/')) {
-        const op = consume().value;
-        const r = parseU();
-        l = op === '*' ? C.mul(l, r) : C.div(l, r);
-      }
-      return l;
-    }
-    function parseU() {
-      if (peek() && peek().type === 'op' && (peek().value === '+' || peek().value === '-')) {
-        const op = consume().value;
-        const v = parseU();
-        return op === '-' ? { re: -v.re, im: -v.im } : v;
-      }
-      return parseP();
-    }
-    function parseP() {
-      const base = parseAtom();
-      if (peek() && peek().type === 'op' && peek().value === '^') {
-        consume();
-        return C.pow(base, parseU());
-      }
-      return base;
-    }
-    function parseAtom() {
-      const t = peek();
-      if (!t) throw new Error('Unexpected end');
-      if (t.type === 'num') { consume(); return { re: t.value, im: 0 }; }
-      if (t.type === 'id') {
-        consume();
-        const low = t.value.toLowerCase();
-        if (low === 'i' || low === 'j') return { re: 0, im: 1 };
-        if (low === 'pi') return { re: Math.PI, im: 0 };
-        if (low === 'e') return { re: Math.E, im: 0 };
-        throw new Error(`Unknown complex symbol "${t.value}"`);
-      }
-      if (t.type === 'op' && t.value === '(') {
-        consume();
-        const v = parseE();
-        if (!peek() || peek().value !== ')') throw new Error('Missing ")"');
-        consume();
-        return v;
-      }
-      throw new Error(`Unexpected "${t.value}"`);
-    }
-
-    const z = parseE();
-    if (pos < tokens.length) throw new Error(`Unexpected "${tokens[pos].value}"`);
-    const mag = Math.hypot(z.re, z.im);
-    const deg = (Math.atan2(z.im, z.re) * 180) / Math.PI;
-    return {
-      rect: C.fmt(z),
-      polar: `${formatNumber(mag)} ∠ ${formatNumber(deg)}°`,
-      conj: C.fmt({ re: z.re, im: -z.im }),
-    };
-  }
-
-  // Quadratic & Cubic Solver (real & complex roots)
-  function solveQuadratic(a, b, c) {
-    if (Math.abs(a) < 1e-14) {
-      if (Math.abs(b) < 1e-14) throw new Error('Coefficient a and b cannot both be 0');
-      return { lines: [`Linear root: x = ${formatNumber(-c / b)}`] };
-    }
-    const disc = b * b - 4 * a * c;
-    const vx = -b / (2 * a);
-    const vy = a * vx * vx + b * vx + c;
-    if (disc >= 0) {
-      const sq = Math.sqrt(disc);
-      const x1 = (-b + sq) / (2 * a);
-      const x2 = (-b - sq) / (2 * a);
-      return {
-        lines: [
-          `x₁ = ${formatNumber(x1)}`,
-          `x₂ = ${formatNumber(x2)}`,
-          `Δ = ${formatNumber(disc)}  |  Vertex (${formatNumber(vx)}, ${formatNumber(vy)})`,
-        ],
-      };
-    }
-    const re = -b / (2 * a);
-    const im = Math.sqrt(-disc) / (2 * a);
-    return {
-      lines: [
-        `x₁ = ${C.fmt({ re, im })}`,
-        `x₂ = ${C.fmt({ re, im: -im })}`,
-        `Δ = ${formatNumber(disc)} (Complex conjugate roots)`,
-      ],
-    };
-  }
-
-  function solveCubic(a, b, c, d) {
-    if (Math.abs(a) < 1e-14) return solveQuadratic(b, c, d);
-    // Depressed cubic t^3 + pt + q = 0 where x = t - b/(3a)
-    const B = b / a, C2 = c / a, D = d / a;
-    const p = C2 - (B * B) / 3;
-    const q = (2 * B * B * B) / 27 - (B * C2) / 3 + D;
-    const disc = (q * q) / 4 + (p * p * p) / 27;
-    const shift = -B / 3;
-
-    if (disc > 1e-12) {
-      const sq = Math.sqrt(disc);
-      const u = Math.cbrt(-q / 2 + sq);
-      const v = Math.cbrt(-q / 2 - sq);
-      const r1 = u + v + shift;
-      const re = -(u + v) / 2 + shift;
-      const im = ((u - v) * Math.sqrt(3)) / 2;
-      return {
-        lines: [
-          `x₁ = ${formatNumber(r1)}`,
-          `x₂ = ${C.fmt({ re, im })}`,
-          `x₃ = ${C.fmt({ re, im: -im })}`,
-        ],
-      };
-    }
-    if (Math.abs(p) < 1e-14) {
-      const r = Math.cbrt(-q) + shift;
-      return { lines: [`Triple root: x = ${formatNumber(r)}`] };
-    }
-    const r = Math.sqrt((-p * p * p) / 27);
-    const phi = Math.acos(Math.max(-1, Math.min(1, -q / (2 * r))));
-    const mag = 2 * Math.cbrt(r);
-    const roots = [0, 1, 2].map((k) => mag * Math.cos((phi + 2 * Math.PI * k) / 3) + shift);
-    return {
-      lines: roots.map((val, idx) => `x${['₁', '₂', '₃'][idx]} = ${formatNumber(val)}`),
-    };
-  }
-
-  // Numerical Derivative & Definite Integral (radians)
-  function numericalDerivative(expr, x0) {
-    const f = (x) => evaluateReal(expr, { deg: false, vars: { x } });
-    const h = 1e-5;
-    // 5-point stencil for high accuracy
-    const val = (-f(x0 + 2 * h) + 8 * f(x0 + h) - 8 * f(x0 - h) + f(x0 - 2 * h)) / (12 * h);
-    return formatNumber(val);
-  }
-
-  function definiteIntegral(expr, a, b) {
-    const f = (x) => evaluateReal(expr, { deg: false, vars: { x } });
-    const n = 400; // even subintervals for Simpson's Rule
-    const h = (b - a) / n;
-    let sum = f(a) + f(b);
-    for (let i = 1; i < n; i++) {
-      sum += (i % 2 === 0 ? 2 : 4) * f(a + i * h);
-    }
-    return formatNumber((h / 3) * sum);
-  }
-
-  // Matrix Operations (2x2 & 3x3)
-  function matrixDet(m) {
-    if (m.length === 2) return m[0][0] * m[1][1] - m[0][1] * m[1][0];
-    return (
-      m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) -
-      m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) +
-      m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0])
+(function (root, factory) {
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = factory(
+      require('./number-theory'),
+      require('./units'),
+      require('./mechanics'),
+      require('./stem-math'),
+      require('./solver')
+    );
+  } else {
+    root.StudyFlowCalc = factory(
+      root.StudyFlowNT,
+      root.StudyFlowUnits,
+      root.StudyFlowMech,
+      root.StudyFlowStemMath,
+      root.StudyFlowSolver
     );
   }
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (NT, Units, Mech, SM, Solver) {
+  'use strict';
 
-  function matrixTranspose(m) {
-    return m[0].map((_, c) => m.map((row) => row[c]));
-  }
+  const SI_PREFIXES = [
+    [12, 'T'], [9, 'G'], [6, 'M'], [3, 'k'], [0, ''],
+    [-3, 'm'], [-6, 'μ'], [-9, 'n'], [-12, 'p'],
+  ];
 
-  function matrixInverse(m) {
-    const det = matrixDet(m);
-    if (Math.abs(det) < 1e-12) throw new Error('Singular matrix (det = 0, no inverse)');
-    if (m.length === 2) {
-      return [
-        [m[1][1] / det, -m[0][1] / det],
-        [-m[1][0] / det, m[0][0] / det],
-      ];
-    }
-    const cof = (r, c) => {
-      const sub = [];
-      for (let i = 0; i < 3; i++) {
-        if (i === r) continue;
-        const row = [];
-        for (let j = 0; j < 3; j++) if (j !== c) row.push(m[i][j]);
-        sub.push(row);
-      }
-      return ((r + c) % 2 === 0 ? 1 : -1) * (sub[0][0] * sub[1][1] - sub[0][1] * sub[1][0]);
-    };
-    const inv = [[], [], []];
-    for (let r = 0; r < 3; r++) {
-      for (let c = 0; c < 3; c++) {
-        inv[c][r] = cof(r, c) / det;
-      }
-    }
-    return inv;
-  }
-
-  function formatMatrix(m) {
-    return m.map((row) => '[ ' + row.map((v) => formatNumber(v).padStart(7)).join('  ') + ' ]').join('\n');
-  }
-
-  function toExactFraction(val) {
-    if (!Number.isFinite(val)) return null;
+  function toFraction(val, maxDen = 1000) {
+    if (!Number.isFinite(val)) return '';
     if (Math.abs(val - Math.round(val)) < 1e-10) return String(Math.round(val));
-    const sign = val < 0 ? '-' : '';
-    const abs = Math.abs(val);
-    // Check simple multiples of pi
-    const piRatio = abs / Math.PI;
-    for (let den = 1; den <= 12; den++) {
-      const num = Math.round(piRatio * den);
-      if (num > 0 && Math.abs(piRatio - num / den) < 1e-8) {
-        if (den === 1) return `${sign}${num === 1 ? '' : num}π`;
-        return `${sign}${num === 1 ? '' : num}π/${den}`;
-      }
-    }
-    // Continued fraction rational approximation (max denominator 1000)
-    let h1 = 1, h2 = 0, k1 = 0, k2 = 1, b = abs;
-    for (let iter = 0; iter < 16; iter++) {
+    const sign = val < 0 ? -1 : 1;
+    const x = Math.abs(val);
+    let h1 = 1, h2 = 0, k1 = 0, k2 = 1, b = x;
+    for (let i = 0; i < 20; i++) {
       const a = Math.floor(b);
       const h = a * h1 + h2;
       const k = a * k1 + k2;
-      if (k > 1000) break;
+      if (k > maxDen) break;
       h2 = h1; h1 = h; k2 = k1; k1 = k;
-      if (Math.abs(abs - h / k) < 1e-9) return `${sign}${h}/${k}`;
-      const rem = b - a;
-      if (rem < 1e-12) break;
-      b = 1 / rem;
+      if (Math.abs(x - h1 / k1) < 1e-10) break;
+      if (b - a === 0) break;
+      b = 1 / (b - a);
     }
-    if (k1 > 1 && Math.abs(abs - h1 / k1) < 1e-7) return `${sign}${h1}/${k1}`;
-    return null;
+    if (k1 > 1 && Math.abs(x - h1 / k1) < 1e-9) return `${sign < 0 ? '-' : ''}${h1}/${k1}`;
+    return '';
   }
 
-  // Smart Equation & Expression Solver (handles linear, quadratic, cubic, general f(x)=g(x), int(), diff(), complex, real!)
-  function solveEquationString(raw, opts = {}) {
-    const parts = raw.split('=');
-    if (parts.length !== 2) throw new Error('Equation must have one "="');
-    const lhs = parts[0].trim();
-    const rhs = parts[1].trim();
-    if (!lhs || !rhs) throw new Error('Incomplete equation');
-    const fn = (x) => evaluateReal(`(${lhs}) - (${rhs})`, { deg: opts.deg !== false, vars: { x } });
+  function formatNumber(n, opts = {}) {
+    if (typeof n === 'bigint') {
+      if (opts.baseMode === 'HEX') return `0x${n.toString(16).toUpperCase()}`;
+      if (opts.baseMode === 'BIN') return `0b${n.toString(2)}`;
+      if (opts.baseMode === 'OCT') return `0o${n.toString(8)}`;
+      return n.toString();
+    }
+    if (typeof n !== 'number') return String(n);
+    if (!Number.isFinite(n)) return n > 0 ? '∞' : n < 0 ? '-∞' : 'Undefined';
+    if (Math.abs(n) < 1e-12) return '0';
 
-    // Detect polynomial up to degree 3 via finite differences (exact!)
+    if (opts.baseMode && opts.baseMode !== 'DEC' && Number.isInteger(n) && Math.abs(n) < 1e15) {
+      const bi = BigInt(n);
+      if (opts.baseMode === 'HEX') return `0x${bi.toString(16).toUpperCase()}`;
+      if (opts.baseMode === 'BIN') return `0b${bi.toString(2)}`;
+      if (opts.baseMode === 'OCT') return `0o${bi.toString(8)}`;
+    }
+
+    if (opts.fracMode === 'FRAC') {
+      const f = toFraction(n);
+      if (f && f.includes('/')) return f;
+    }
+
+    const fmt = opts.numFmt || 'STD';
+    if (fmt === 'SCI') return n.toExponential(6).replace(/\.?0+e/, 'e');
+    if (fmt === 'ENG') {
+      const exp = Math.floor(Math.log10(Math.abs(n)) / 3) * 3;
+      const clamped = Math.max(-12, Math.min(12, exp));
+      const scaled = n / Math.pow(10, clamped);
+      const pref = SI_PREFIXES.find(([e]) => e === clamped);
+      return `${Number(scaled.toPrecision(6))}${pref ? pref[1] : `e${clamped}`}`;
+    }
+
+    const near = Math.round(n);
+    if (Math.abs(n - near) < 1e-10 && Math.abs(near) < 1e13) return String(near);
+    if (Math.abs(n) >= 1e12 || Math.abs(n) < 1e-5) return n.toExponential(6).replace(/\.?0+e/, 'e');
+    return Number(n.toPrecision(10)).toString();
+  }
+
+  function formatMatrix(M) {
+    return `[${M.map((row) => `[${row.map((v) => formatNumber(v)).join(', ')}]`).join(', ')}]`;
+  }
+
+  function splitTopLevelArgs(argStr) {
+    const args = [];
+    let cur = '', depth = 0, quote = '';
+    for (let i = 0; i < argStr.length; i++) {
+      const ch = argStr[i];
+      if (quote) {
+        cur += ch;
+        if (ch === quote) quote = '';
+        continue;
+      }
+      if (ch === '"' || ch === "'") { quote = ch; cur += ch; continue; }
+      if (ch === '(' || ch === '[') { depth++; cur += ch; continue; }
+      if (ch === ')' || ch === ']') { depth = Math.max(0, depth - 1); cur += ch; continue; }
+      if (ch === ',' && depth === 0) { args.push(cur.trim()); cur = ''; continue; }
+      cur += ch;
+    }
+    if (cur.trim() !== '') args.push(cur.trim());
+    return args;
+  }
+
+  function parseArgValue(raw, env, opts) {
+    const s = String(raw || '').trim();
+    if (/^["'].*["']$/.test(s)) return s.slice(1, -1);
+    if (s === '?') return '?';
+    if (s.startsWith('[') && s.endsWith(']')) {
+      const inner = s.slice(1, -1).trim();
+      if (!inner) return [];
+      return splitTopLevelArgs(inner).map((item) => parseArgValue(item, env, opts));
+    }
+    // Check standalone BigInt integer literal (preserves full 64-bit precision)
+    if (/^[-+]?\d{16,}$/.test(s)) return BigInt(s);
+    const ast = Solver.parseAST(s);
+    return Solver.evalAST(ast, env, opts);
+  }
+
+  function parseComplexArg(raw, env, opts) {
+    const s = String(raw || '').trim().replace(/\s+/g, '');
+    if (/^[-+]?\d*\.?\d+$/.test(s)) return { re: Number(s), im: 0 };
+    const m = s.match(/^([-+]?\d*\.?\d+)?([+-]\d*\.?\d*|\d*\.?\d*)?i$/i);
+    if (m) {
+      const re = m[1] ? Number(m[1]) : 0;
+      let imStr = m[2];
+      if (imStr === '' || imStr === '+') imStr = '1';
+      else if (imStr === '-') imStr = '-1';
+      return { re, im: Number(imStr) };
+    }
+    const v = parseArgValue(raw, env, opts);
+    return { re: Number(v), im: 0 };
+  }
+
+  function evaluate(rawInput, context = {}) {
+    const angleMode = context.angleMode === 'RAD' ? 'RAD' : 'DEG';
+    const numFmt = context.numFmt || 'STD';
+    const fracMode = context.fracMode || 'DEC';
+    const baseMode = context.baseMode || 'DEC';
+    const vars = context.vars || {};
+    const ans = context.ans ?? 0;
+    const opts = { angleMode, numFmt, fracMode, baseMode };
+    const env = { ...vars, Ans: ans, ans };
+
+    const input = String(rawInput || '').trim();
+    if (!input) return { ok: true, empty: true, result: '', display: '' };
+
     try {
-      const y0 = fn(0), y1 = fn(1), ym1 = fn(-1), y2 = fn(2), ym2 = fn(-2);
-      const d = y0;
-      const a = (y2 - 2 * y1 + 2 * ym1 - ym2) / 12;
-      const b = (y1 + ym1 - 2 * y0) / 2;
-      const c = (y1 - ym1) / 2 - a;
-      const testPts = [0.5, -0.5, 7, -13, 37];
-      const isPoly = testPts.every((x) => {
-        const pred = a * x * x * x + b * x * x + c * x + d;
-        return Math.abs(pred - fn(x)) < 1e-7 * (1 + Math.abs(pred));
-      });
-      if (isPoly) {
-        if (Math.abs(a) > 1e-10) return solveCubic(a, b, c, d);
-        if (Math.abs(b) > 1e-10) return solveQuadratic(b, c, d);
-        if (Math.abs(c) > 1e-10) return { lines: [`x = ${formatNumber(-d / c)}`] };
-        return { lines: [Math.abs(d) < 1e-10 ? 'All real numbers x' : 'No solution'] };
+      // 0. Multi-statement sequence with := assignments (e.g. "m := 2; c := 3; m*c^2")
+      if (input.includes(';') && input.includes(':=')) {
+        const stmts = input.split(';').map((s) => s.trim()).filter(Boolean);
+        const localVars = { ...vars };
+        const subCtx = { ...context, vars: localVars };
+        let lastRes = null;
+        for (const st of stmts) {
+          lastRes = evaluate(st, subCtx);
+          if (!lastRes.ok) return lastRes;
+          if (typeof lastRes.value === 'number' && Number.isFinite(lastRes.value)) subCtx.ans = lastRes.value;
+        }
+        Object.assign(vars, localVars);
+        return lastRes || { ok: true, empty: true, result: '', display: '' };
       }
-    } catch {}
 
-    // General numerical root finder across [-100, 100]
-    const roots = [];
-    const addRoot = (r) => {
-      if (!Number.isFinite(r)) return;
-      try {
-        if (Math.abs(fn(r)) > 1e-5) return;
-      } catch {
-        return;
+      // 1. Variable assignment: a := 5
+      const assign = input.match(/^([a-zA-Z_][a-zA-Z0-9_]*)\s*:=\s*([\s\S]+)$/);
+      if (assign) {
+        const varName = assign[1];
+        const rhsRes = evaluate(assign[2], context);
+        if (!rhsRes.ok) return rhsRes;
+        if (typeof rhsRes.value === 'number' || typeof rhsRes.value === 'bigint') {
+          vars[varName] = Number(rhsRes.value);
+        }
+        return {
+          ok: true,
+          kind: 'assign',
+          assigned: { name: varName, value: vars[varName] },
+          value: rhsRes.value,
+          display: `${varName} = ${rhsRes.display}`,
+          sub: 'Saved variable',
+        };
       }
-      if (!roots.some((ex) => Math.abs(ex - r) < 1e-4)) roots.push(r);
+
+      // 2. Smart Unit Converter: "25 C to K", "12 eV to J", etc.
+      const unitRes = Units.tryParseConversion(input);
+      if (unitRes) {
+        if (unitRes.error) return { ok: false, error: unitRes.error };
+        return {
+          ok: true, kind: 'unit', value: unitRes.value,
+          display: unitRes.formatted, sub: `${unitRes.from} → ${unitRes.to} (${unitRes.category})`,
+        };
+      }
+
+      // 3. Free-form Equations, Systems, Combinatorics & Target Expressions (`=`, `;`, `=>`, `?`)
+      const hasEqOp = /(?<![<>!:=])=(?!=)/.test(input) || /=>/.test(input) || /^(?:solve|sys)\s*\(/i.test(input);
+      if (hasEqOp) {
+        const sRes = Solver.solveInput(input, opts);
+        return {
+          ok: true,
+          kind: sRes.kind,
+          value: sRes.value,
+          display: sRes.display,
+          sub: sRes.sub || '',
+          solutions: sRes.solutions,
+        };
+      }
+
+      // 4. Dedicated Named Functions (NT, STEM, Calculus, Matrices, Mechanics)
+      const fnCall = input.match(/^([a-zA-Z_][a-zA-Z0-9_]*)\s*\(([\s\S]*)\)$/);
+      if (fnCall) {
+        const name = fnCall[1];
+        const fn = name.toLowerCase();
+        const rawArgs = splitTopLevelArgs(fnCall[2]);
+        const val = (i) => parseArgValue(rawArgs[i], env, opts);
+        const bi = (i) => {
+          const s = String(rawArgs[i] || '').trim();
+          if (/^[-+]?(?:0x[0-9a-f]+|0b[01]+|0o[0-7]+|\d+)$/i.test(s)) return NT.toBI(s);
+          return NT.toBI(Math.round(Number(val(i))));
+        };
+
+        // Number Theory
+        if (fn === 'isprime') { const res = NT.isPrime(bi(0)); return { ok: true, kind: 'nt', value: res, display: res ? 'True (Prime)' : 'False (Composite)' }; }
+        if (fn === 'factor') { const txt = NT.formatFactor(bi(0)); return { ok: true, kind: 'nt', value: txt, display: txt }; }
+        if (fn === 'divisors') { const d = NT.divisors(bi(0)); return { ok: true, kind: 'nt', value: d.map(Number), display: `[${d.join(', ')}]`, sub: `count = ${d.length}` }; }
+        if (fn === 'tau' || fn === 'divcount') { const res = NT.tau(bi(0)); return { ok: true, kind: 'nt', value: Number(res), display: res.toString() }; }
+        if (fn === 'sigma' || fn === 'divsum') { const res = NT.sigma(bi(0)); return { ok: true, kind: 'nt', value: Number(res), display: res.toString() }; }
+        if (fn === 'classify') { const res = NT.classify(bi(0)); return { ok: true, kind: 'nt', value: res, display: res }; }
+        if (fn === 'phi') { const res = NT.phi(bi(0)); return { ok: true, kind: 'nt', value: Number(res), display: res.toString() }; }
+        if (fn === 'mu') { const res = NT.mu(bi(0)); return { ok: true, kind: 'nt', value: res, display: String(res) }; }
+        if (fn === 'omega') { const res = NT.omega(bi(0)); return { ok: true, kind: 'nt', value: res, display: String(res) }; }
+        if (fn === 'nextprime') { const res = NT.nextPrime(bi(0)); return { ok: true, kind: 'nt', value: Number(res), display: res.toString() }; }
+        if (fn === 'prevprime') { const res = NT.prevPrime(bi(0)); return { ok: true, kind: 'nt', value: Number(res), display: res.toString() }; }
+        if (fn === 'primes') { const list = NT.primes(bi(0)); return { ok: true, kind: 'nt', value: list, display: list.length <= 40 ? `[${list.join(', ')}]` : `[${list.slice(0, 20).join(', ')}, ..., ${list.slice(-3).join(', ')}]`, sub: `${list.length} primes` }; }
+        if (fn === 'primepi') { const res = NT.primePi(bi(0)); return { ok: true, kind: 'nt', value: res, display: String(res) }; }
+        if (fn === 'fib') { const res = NT.fib(bi(0)); return { ok: true, kind: 'nt', value: Number(res), display: res.toString() }; }
+        if (fn === 'digitsum') { const res = NT.digitSum(bi(0)); return { ok: true, kind: 'nt', value: res, display: String(res) }; }
+        if (fn === 'gcd') { const res = NT.gcd(rawArgs.map((_, i) => bi(i))); return { ok: true, kind: 'nt', value: Number(res), display: res.toString() }; }
+        if (fn === 'lcm') { const res = NT.lcm(rawArgs.map((_, i) => bi(i))); return { ok: true, kind: 'nt', value: Number(res), display: res.toString() }; }
+        if (fn === 'egcd') { const r = NT.egcd(bi(0), bi(1)); return { ok: true, kind: 'nt', value: r, display: `g=${r.g}, x=${r.x}, y=${r.y}`, sub: `${bi(0)}·(${r.x}) + ${bi(1)}·(${r.y}) = ${r.g}` }; }
+        if (fn === 'diophantine') { const r = NT.diophantine(bi(0), bi(1), bi(2)); return { ok: true, kind: 'nt', value: r, display: r.text }; }
+        if (fn === 'mod') { const res = NT.mod(bi(0), bi(1)); return { ok: true, kind: 'nt', value: Number(res), display: res.toString() }; }
+        if (fn === 'modpow') { const res = NT.modPow(bi(0), bi(1), bi(2)); return { ok: true, kind: 'nt', value: Number(res), display: res.toString() }; }
+        if (fn === 'modinv') { const res = NT.modInv(bi(0), bi(1)); return { ok: true, kind: 'nt', value: Number(res), display: res.toString() }; }
+        if (fn === 'modsolve') { const sols = NT.modSolve(bi(0), bi(1), bi(2)); return { ok: true, kind: 'nt', value: sols.map(Number), display: sols.length ? `x ≡ ${sols.join(', ')} (mod ${bi(2)})` : 'No solution' }; }
+        if (fn === 'crt') {
+          const rs = val(0).map((x) => BigInt(Math.round(x)));
+          const ms = val(1).map((x) => BigInt(Math.round(x)));
+          const r = NT.crt(rs, ms);
+          return { ok: true, kind: 'nt', value: r, display: r.compatible ? `x ≡ ${r.x} (mod ${r.modulus})` : r.error };
+        }
+        if (fn === 'legendre') { const res = NT.legendre(bi(0), bi(1)); return { ok: true, kind: 'nt', value: res, display: String(res) }; }
+        if (fn === 'jacobi') { const res = NT.jacobi(bi(0), bi(1)); return { ok: true, kind: 'nt', value: res, display: String(res) }; }
+        if (fn === 'tobin') return { ok: true, kind: 'base', display: NT.toBin(bi(0)) };
+        if (fn === 'tohex') return { ok: true, kind: 'base', display: NT.toHex(bi(0)) };
+        if (fn === 'tooct') return { ok: true, kind: 'base', display: NT.toOct(bi(0)) };
+        if (fn === 'tobase') return { ok: true, kind: 'base', display: NT.toBase(bi(0), Number(val(1))) };
+        if (fn === 'frombase') { const res = NT.fromBase(rawArgs[0], Number(val(1))); return { ok: true, kind: 'base', value: Number(res), display: res.toString() }; }
+        if (fn === 'bitand') { const res = NT.bitAnd(bi(0), bi(1)); return { ok: true, kind: 'base', value: Number(res), display: res.toString() }; }
+        if (fn === 'bitor') { const res = NT.bitOr(bi(0), bi(1)); return { ok: true, kind: 'base', value: Number(res), display: res.toString() }; }
+        if (fn === 'bitxor') { const res = NT.bitXor(bi(0), bi(1)); return { ok: true, kind: 'base', value: Number(res), display: res.toString() }; }
+        if (fn === 'bitnot') { const res = NT.bitNot(bi(0)); return { ok: true, kind: 'base', value: Number(res), display: res.toString() }; }
+        if (fn === 'shl') { const res = NT.shl(bi(0), bi(1)); return { ok: true, kind: 'base', value: Number(res), display: res.toString() }; }
+        if (fn === 'shr') { const res = NT.shr(bi(0), bi(1)); return { ok: true, kind: 'base', value: Number(res), display: res.toString() }; }
+
+        // Trig, Triangles, Polynomials
+        if (fn === 'deg') { const res = (Number(val(0)) * 180) / Math.PI; return { ok: true, value: res, display: `${formatNumber(res, opts)}°` }; }
+        if (fn === 'rad') { const res = (Number(val(0)) * Math.PI) / 180; return { ok: true, value: res, display: `${formatNumber(res, opts)} rad` }; }
+        if (fn === 'coterminal') { const r = SM.coterminal(val(0)); return { ok: true, value: r.principal, display: r.text }; }
+        if (fn === 'triangle') { const r = SM.triangle(rawArgs[0], val(1), val(2), val(3)); return { ok: true, value: r, display: r.text }; }
+        if (fn === 'polydiv') { const r = SM.polyDiv(val(0), val(1)); return { ok: true, value: r, display: r.text }; }
+        if (fn === 'polyroots') { const rs = SM.polyRoots(val(0)); return { ok: true, value: rs, display: rs.map(SM.formatComplex).join(', ') }; }
+        if (fn === 'parabola') { const r = SM.parabola(val(0), val(1), val(2)); return { ok: true, value: r, display: r.text }; }
+
+        // Matrices & LP
+        if (fn === 'det') { const res = SM.matDet(val(0)); return { ok: true, value: res, display: formatNumber(res, opts) }; }
+        if (fn === 'inv') { const res = SM.matInv(val(0)); return { ok: true, value: res, display: formatMatrix(res) }; }
+        if (fn === 'trans') { const res = SM.matTrans(val(0)); return { ok: true, value: res, display: formatMatrix(res) }; }
+        if (fn === 'rref') { const res = SM.matRref(val(0)); return { ok: true, value: res, display: formatMatrix(res) }; }
+        if (fn === 'rank') { const res = SM.matRank(val(0)); return { ok: true, value: res, display: String(res) }; }
+        if (fn === 'trace') { const res = SM.matTrace(val(0)); return { ok: true, value: res, display: formatNumber(res, opts) }; }
+        if (fn === 'cramer') { const r = SM.cramer(val(0), val(1)); return { ok: true, value: r, display: r.text }; }
+        if (fn === 'triarea') { const res = SM.triArea(val(0), val(1), val(2)); return { ok: true, value: res, display: formatNumber(res, opts) }; }
+        if (fn === 'linprog') { const r = SM.linprog(val(0), val(1)); return { ok: true, value: r, display: r.text }; }
+
+        // Combinatorics, Stats & Distributions
+        if (fn === 'pascal') { return { ok: true, display: `[${SM.pascal(val(0)).join(', ')}]` }; }
+        if (fn === 'binomial') { return { ok: true, display: SM.binomial(val(0), val(1), val(2)) }; }
+        if (fn === 'mean') { const res = SM.mean(val(0)); return { ok: true, value: res, display: formatNumber(res, opts) }; }
+        if (fn === 'median') { const res = SM.median(val(0)); return { ok: true, value: res, display: formatNumber(res, opts) }; }
+        if (fn === 'mode') { return { ok: true, display: `[${SM.mode(val(0)).join(', ')}]` }; }
+        if (fn === 'quartiles') { return { ok: true, display: SM.quartiles(val(0)).text }; }
+        if (fn === 'stdev') { const res = SM.stdev(val(0)); return { ok: true, value: res, display: formatNumber(res, opts) }; }
+        if (fn === 'stdevp') { const res = SM.stdevp(val(0)); return { ok: true, value: res, display: formatNumber(res, opts) }; }
+        if (fn === 'variance') { const res = SM.variance(val(0)); return { ok: true, value: res, display: formatNumber(res, opts) }; }
+        if (fn === 'summary') { return { ok: true, display: SM.summary(val(0)) }; }
+        if (fn === 'pearson') { const r = SM.pearson(val(0), val(1)); return { ok: true, value: r.r, display: r.text }; }
+        if (fn === 'spearman') { const r = SM.spearman(val(0), val(1)); return { ok: true, value: r.rho, display: r.text }; }
+        if (fn === 'linreg') { const r = SM.linreg(val(0), val(1)); return { ok: true, value: r, display: r.text }; }
+        if (fn === 'zscore') { const res = SM.zscore(val(0), val(1) ?? 0, val(2) ?? 1); return { ok: true, value: res, display: formatNumber(res, opts) }; }
+        if (fn === 'normpdf') { const res = SM.normpdf(val(0), rawArgs[1] ? val(1) : 0, rawArgs[2] ? val(2) : 1); return { ok: true, value: res, display: formatNumber(res, opts) }; }
+        if (fn === 'normcdf') { const res = SM.normcdf(val(0), val(1), rawArgs[2] ? val(2) : 0, rawArgs[3] ? val(3) : 1); return { ok: true, value: res, display: formatNumber(res, opts) }; }
+        if (fn === 'invnorm') { const res = SM.invnorm(val(0), rawArgs[1] ? val(1) : 0, rawArgs[2] ? val(2) : 1); return { ok: true, value: res, display: formatNumber(res, opts) }; }
+        if (fn === 'binompdf') { const res = SM.binompdf(val(0), val(1), val(2)); return { ok: true, value: res, display: formatNumber(res, opts) }; }
+        if (fn === 'binomcdf') { const res = SM.binomcdf(val(0), val(1), val(2)); return { ok: true, value: res, display: formatNumber(res, opts) }; }
+        if (fn === 'expected') { return { ok: true, display: SM.expected(val(0), val(1)).text }; }
+
+        // Calculus & ODEs (use RAD internally if trig calculus? Respect user angleMode consistently)
+        if (fn === 'lim' || fn === 'limit') {
+          const ast = Solver.parseAST(rawArgs[0]);
+          const f = (x) => Solver.evalAST(ast, { ...env, x }, opts);
+          const a = val(1);
+          const r = SM.limit(f, a);
+          return { ok: true, value: r.value, display: r.text };
+        }
+        if (fn === 'diff') {
+          const ast = Solver.parseAST(rawArgs[0]);
+          const res = SM.diff((x) => Solver.evalAST(ast, { ...env, x }, opts), Number(val(1)));
+          return { ok: true, value: res, display: formatNumber(res, opts) };
+        }
+        if (fn === 'diff2') {
+          const ast = Solver.parseAST(rawArgs[0]);
+          const res = SM.diff2((x) => Solver.evalAST(ast, { ...env, x }, opts), Number(val(1)));
+          return { ok: true, value: res, display: formatNumber(res, opts) };
+        }
+        if (fn === 'diffn') {
+          const ast = Solver.parseAST(rawArgs[0]);
+          const res = SM.diffN((x) => Solver.evalAST(ast, { ...env, x }, opts), Number(val(1)), Number(val(2)));
+          return { ok: true, value: res, display: formatNumber(res, opts) };
+        }
+        if (fn === 'tangent') {
+          const ast = Solver.parseAST(rawArgs[0]);
+          const x0 = Number(val(1));
+          const f = (x) => Solver.evalAST(ast, { ...env, x }, opts);
+          const y0 = f(x0), m = SM.diff(f, x0);
+          const b = y0 - m * x0;
+          return { ok: true, display: `y = ${formatNumber(m)}x ${b >= 0 ? '+' : '-'} ${formatNumber(Math.abs(b))}`, sub: `Normal slope = ${m !== 0 ? formatNumber(-1 / m) : 'vertical'}` };
+        }
+        if (fn === 'int' || fn === 'integrate') {
+          const ast = Solver.parseAST(rawArgs[0]);
+          const res = SM.integrate((x) => Solver.evalAST(ast, { ...env, x }, opts), Number(val(1)), Number(val(2)));
+          return { ok: true, value: res, display: formatNumber(res, opts) };
+        }
+        if (fn === 'riemann') {
+          const ast = Solver.parseAST(rawArgs[0]);
+          const res = SM.riemann((x) => Solver.evalAST(ast, { ...env, x }, opts), Number(val(1)), Number(val(2)), Number(val(3) || 10), rawArgs[4] || 'mid');
+          return { ok: true, value: res, display: formatNumber(res, opts) };
+        }
+        if (fn === 'areabetween') {
+          const fA = Solver.parseAST(rawArgs[0]), gA = Solver.parseAST(rawArgs[1]);
+          const res = SM.integrate((x) => Math.abs(Solver.evalAST(fA, { ...env, x }, opts) - Solver.evalAST(gA, { ...env, x }, opts)), Number(val(2)), Number(val(3)));
+          return { ok: true, value: res, display: formatNumber(res, opts) };
+        }
+        if (fn === 'volx') {
+          const ast = Solver.parseAST(rawArgs[0]);
+          const res = Math.PI * SM.integrate((x) => Math.pow(Solver.evalAST(ast, { ...env, x }, opts), 2), Number(val(1)), Number(val(2)));
+          return { ok: true, value: res, display: formatNumber(res, opts) };
+        }
+        if (fn === 'extrema') {
+          const ast = Solver.parseAST(rawArgs[0]);
+          const r = SM.extrema((x) => Solver.evalAST(ast, { ...env, x }, opts), Number(val(1)), Number(val(2)));
+          const txt = r.crits.length ? r.crits.map((c) => `${c.kind} (${c.x}, ${c.y})`).join('; ') : 'None found';
+          return { ok: true, display: txt, sub: r.infl.length ? `Inflection: ${r.infl.map((i) => `(${i.x},${i.y})`).join(', ')}` : '' };
+        }
+        if (fn === 'motion') {
+          const ast = Solver.parseAST(rawArgs[0]);
+          const f = (t) => Solver.evalAST(ast, { ...env, t, x: t }, opts);
+          const a = Number(val(1)), b = Number(val(2));
+          const disp = SM.integrate(f, a, b);
+          const dist = SM.integrate((t) => Math.abs(f(t)), a, b);
+          return { ok: true, display: `Displacement = ${formatNumber(disp)}, Distance = ${formatNumber(dist)}`, sub: `Avg velocity = ${formatNumber(disp / (b - a))}` };
+        }
+        if (fn === 'euler') {
+          const ast = Solver.parseAST(rawArgs[0]);
+          const r = SM.euler((x, y) => Solver.evalAST(ast, { ...env, x, y }, opts), Number(val(1)), Number(val(2)), Number(val(3)), Number(val(4)));
+          return { ok: true, value: r.y, display: r.text };
+        }
+
+        // Sequences & Complex
+        if (fn === 'sum') {
+          const ast = Solver.parseAST(rawArgs[0]);
+          const vName = String(rawArgs[1] || 'k').trim();
+          const a = Math.round(Number(val(2))), b = Math.round(Number(val(3)));
+          if (b - a > 10000) throw new Error('sum range capped at 10,000 terms');
+          let acc = 0;
+          for (let k = a; k <= b; k++) acc += Solver.evalAST(ast, { ...env, [vName]: k }, opts);
+          return { ok: true, value: acc, display: formatNumber(acc, opts) };
+        }
+        if (fn === 'prod') {
+          const ast = Solver.parseAST(rawArgs[0]);
+          const vName = String(rawArgs[1] || 'k').trim();
+          const a = Math.round(Number(val(2))), b = Math.round(Number(val(3)));
+          if (b - a > 500) throw new Error('prod range capped at 500 terms');
+          let acc = 1;
+          for (let k = a; k <= b; k++) acc *= Solver.evalAST(ast, { ...env, [vName]: k }, opts);
+          return { ok: true, value: acc, display: formatNumber(acc, opts) };
+        }
+        if (fn === 'arithseq') return { ok: true, display: SM.arithSeq(val(0), val(1), val(2)) };
+        if (fn === 'geomseq') return { ok: true, display: SM.geomSeq(val(0), val(1), val(2)) };
+        if (fn === 'demoivre') { const z = SM.demoivre(parseComplexArg(rawArgs[0], env, opts), Number(val(1))); return { ok: true, display: SM.formatComplex(z) }; }
+        if (fn === 'croots') { const rs = SM.croots(parseComplexArg(rawArgs[0], env, opts), Number(val(1))); return { ok: true, value: rs, display: rs.map(SM.formatComplex).join(', ') }; }
+
+        // 3D Vectors & Solid Geometry
+        if (fn === 'mag') { const res = SM.mag(val(0)); return { ok: true, value: res, display: formatNumber(res, opts) }; }
+        if (fn === 'unit') { return { ok: true, display: `[${SM.unit(val(0)).join(', ')}]` }; }
+        if (fn === 'dot') { const res = SM.dot(val(0), val(1)); return { ok: true, value: res, display: formatNumber(res, opts) }; }
+        if (fn === 'cross') { return { ok: true, display: `[${SM.cross(val(0), val(1)).join(', ')}]` }; }
+        if (fn === 'vangle') { const res = SM.vangle(val(0), val(1), angleMode !== 'RAD'); return { ok: true, value: res, display: `${formatNumber(res, opts)}${angleMode === 'RAD' ? ' rad' : '°'}` }; }
+        if (fn === 'proj') { return { ok: true, display: `[${SM.proj(val(0), val(1)).join(', ')}]` }; }
+        if (fn === 'dircos') { return { ok: true, display: `[${SM.dircos(val(0)).join(', ')}]` }; }
+        if (fn === 'distpointplane') { const res = SM.distPointPlane(val(0), val(1)); return { ok: true, value: res, display: formatNumber(res, opts) }; }
+        if (fn === 'distpointline') { const res = SM.distPointLine(val(0), val(1), val(2)); return { ok: true, value: res, display: formatNumber(res, opts) }; }
+        if (fn === 'planefrompoints') { return { ok: true, display: SM.planeFromPoints(val(0), val(1), val(2)) }; }
+        if (fn === 'lineplaneintersect') { const r = SM.linePlaneIntersect(val(0), val(1), val(2)); return { ok: true, display: Array.isArray(r) ? `[${r.join(', ')}]` : r }; }
+        if (fn === 'skewdist') { const res = SM.skewDist(val(0), val(1), val(2), val(3)); return { ok: true, value: res, display: formatNumber(res, opts) }; }
+        if (fn === 'volsphere') { const res = SM.volSphere(val(0)); return { ok: true, value: res, display: formatNumber(res, opts) }; }
+        if (fn === 'volcone') { const res = SM.volCone(val(0), val(1)); return { ok: true, value: res, display: formatNumber(res, opts) }; }
+        if (fn === 'volcyl') { const res = SM.volCyl(val(0), val(1)); return { ok: true, value: res, display: formatNumber(res, opts) }; }
+        if (fn === 'volpyramid') { const res = SM.volPyramid(val(0), val(1)); return { ok: true, value: res, display: formatNumber(res, opts) }; }
+        if (fn === 'scaleratio') { return { ok: true, display: SM.scaleRatio(val(0)) }; }
+        if (fn === 'topolar') { const r = SM.toPolar(val(0), val(1), angleMode !== 'RAD'); return { ok: true, display: `${r.r} ∠ ${r.theta}${angleMode === 'RAD' ? ' rad' : '°'}` }; }
+        if (fn === 'torect') { const r = SM.toRect(val(0), val(1), angleMode !== 'RAD'); return { ok: true, display: `(${r.x}, ${r.y})` }; }
+
+        // Mechanics
+        if (fn === 'suvat') { return { ok: true, kind: 'mech', display: Mech.suvat(val(0), val(1), val(2), val(3), val(4)).text }; }
+        if (fn === 'projectile') { return { ok: true, kind: 'mech', display: Mech.projectile(val(0), val(1), rawArgs[2] ? val(2) : 0, rawArgs[3] ? val(3) : 9.81).text }; }
+        if (fn === 'resultant') { return { ok: true, kind: 'mech', display: Mech.resultant(val(0)).text }; }
+        if (fn === 'lami') { return { ok: true, kind: 'mech', display: Mech.lami(val(0), val(1), val(2), val(3)).text }; }
+        if (fn === 'incline') { return { ok: true, kind: 'mech', display: Mech.incline(val(0), val(1), rawArgs[2] ? val(2) : 0, rawArgs[3] ? val(3) : 0, rawArgs[4] ? val(4) : 9.81).text }; }
+        if (fn === 'circular') { return { ok: true, kind: 'mech', display: Mech.circular(val(0), val(1), rawArgs[2] ? val(2) : 1).text }; }
+        if (fn === 'energy') { return { ok: true, kind: 'mech', display: Mech.energy(val(0), val(1), rawArgs[2] ? val(2) : 0, rawArgs[3] ? val(3) : 0, rawArgs[4] ? val(4) : 0, rawArgs[5] ? val(5) : 9.81).text }; }
+        if (fn === 'power') { return { ok: true, kind: 'mech', display: Mech.power(val(0), val(1), rawArgs[2] ? val(2) : 0).text }; }
+      }
+
+      // 5. Matrix binary arithmetic [[...]] +/*/- [[...]]
+      if (input.startsWith('[[')) {
+        const matBin = input.match(/^(\[\[[\s\S]+\]\])\s*([+\-*])\s*(\[\[[\s\S]+\]\])$/);
+        if (matBin) {
+          const A = parseArgValue(matBin[1], env, opts);
+          const B = parseArgValue(matBin[3], env, opts);
+          const out = matBin[2] === '+' ? SM.matAdd(A, B) : matBin[2] === '-' ? SM.matSub(A, B) : SM.matMul(A, B);
+          return { ok: true, value: out, display: formatMatrix(out) };
+        }
+      }
+
+      // 6. Standard Arithmetic / Bitwise / Combinatorics Expression
+      const ast = Solver.parseAST(input);
+      const val = Solver.evalAST(ast, env, opts);
+      if (Array.isArray(val)) return { ok: true, value: val, display: `[${val.map((x) => formatNumber(x, opts)).join(', ')}]` };
+      if (!Number.isFinite(val)) return { ok: false, error: 'Undefined or out-of-domain result' };
+      return { ok: true, kind: 'scalar', value: val, display: formatNumber(val, opts) };
+    } catch (err) {
+      return { ok: false, error: err?.message || 'Syntax error' };
+    }
+  }
+
+  // Backward-compatible wrapper for Hub inline Quick Math
+  function solveSmartInput(expr, opts = {}) {
+    const res = evaluate(expr, {
+      angleMode: opts.deg === false ? 'RAD' : 'DEG',
+      ans: opts.ans ?? 0,
+      vars: opts.vars || {},
+    });
+    if (!res.ok) throw new Error(res.error || 'Invalid expression');
+    const lines = [res.display || ''];
+    if (res.sub) lines.push(res.sub);
+    return {
+      numeric: typeof res.value === 'number' ? res.value : null,
+      primary: res.display || '',
+      lines,
     };
-    const starts = [-90, -50, -30, -15, -5, -2, -1, -0.5, 0, 0.5, 1, 2, 5, 15, 30, 45, 60, 90];
-    for (const s0 of starts) {
-      let x = s0;
-      for (let it = 0; it < 40; it++) {
-        let fx, dfx;
-        try {
-          fx = fn(x);
-          dfx = (fn(x + 1e-6) - fn(x - 1e-6)) / 2e-6;
-        } catch { break; }
-        if (Math.abs(fx) < 1e-10) { addRoot(x); break; }
-        if (Math.abs(dfx) < 1e-12) break;
-        x = x - fx / dfx;
-        if (!Number.isFinite(x) || Math.abs(x) > 1e8) break;
-      }
-      addRoot(x);
-    }
-    roots.sort((u, v) => (Math.abs(u) - Math.abs(v)) || (v - u));
-    if (!roots.length) throw new Error('No real roots found');
-    return { lines: roots.slice(0, 6).map((r, i) => `x${roots.length > 1 ? (i + 1) : ''} = ${formatNumber(r)}`) };
   }
 
-  function solveSmartInput(rawInput, opts = {}) {
-    const s = String(rawInput || '').trim();
-    if (!s) throw new Error('Enter a math expression or equation');
-
-    // int(expr, a, b)
-    const intMatch = s.match(/^int\s*\((.+),([^,]+),([^,]+)\)$/i);
-    if (intMatch) {
-      const a = evaluateReal(intMatch[2], { deg: false });
-      const b = evaluateReal(intMatch[3], { deg: false });
-      const val = definiteIntegral(intMatch[1].trim(), a, b);
-      return { kind: 'calc', primary: val, lines: [`∫[${formatNumber(a)}, ${formatNumber(b)}] dx = ${val}`], numeric: Number(val) };
-    }
-
-    // diff(expr, x0)
-    const diffMatch = s.match(/^diff\s*\((.+),([^,]+)\)$/i);
-    if (diffMatch) {
-      const x0 = evaluateReal(diffMatch[2], { deg: false });
-      const val = numericalDerivative(diffMatch[1].trim(), x0);
-      return { kind: 'calc', primary: val, lines: [`d/dx at x=${formatNumber(x0)} → ${val}`], numeric: Number(val) };
-    }
-
-    // Equation with '=' and variable x
-    if (s.includes('=')) {
-      const res = solveEquationString(s, opts);
-      return { kind: 'eqn', primary: res.lines[0], lines: res.lines };
-    }
-
-    // Complex expression (contains standalone token i or j)
-    let hasImag = false;
-    try {
-      hasImag = tokenize(s).some((t) => t.type === 'id' && (t.value.toLowerCase() === 'i' || t.value.toLowerCase() === 'j'));
-    } catch {}
-    if (hasImag) {
-      try {
-        const c = evaluateComplex(s);
-        return { kind: 'cmplx', primary: c.rect, lines: [`Rect:  ${c.rect}`, `Polar: ${c.polar}`, `Conj:  ${c.conj}`] };
-      } catch {}
-    }
-
-    const num = evaluateReal(s, opts);
-    const dec = formatNumber(num);
-    const frac = toExactFraction(num);
-    return { kind: 'real', primary: dec, exact: frac, numeric: num, lines: frac && frac !== dec ? [dec, `Exact: ${frac}`] : [dec] };
-  }
-
-  global.StudyFlowCalc = {
-    evaluateReal,
-    evaluateComplex,
-    solveQuadratic,
-    solveCubic,
-    solveEquationString,
+  return {
+    evaluate,
     solveSmartInput,
-    toExactFraction,
-    numericalDerivative,
-    definiteIntegral,
-    matrixDet,
-    matrixTranspose,
-    matrixInverse,
-    formatMatrix,
     formatNumber,
+    toFraction,
+    NT,
+    Units,
+    Mech,
+    SM,
+    Solver,
   };
-})(window);
+});

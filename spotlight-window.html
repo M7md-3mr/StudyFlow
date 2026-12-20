@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="obsidian">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self';"
+  />
+  <title>StudyFlow — Spotlight</title>
+  <style>
+    :root {
+      --bg: linear-gradient(160deg, rgba(15, 22, 40, 0.96), rgba(8, 12, 24, 0.98));
+      --border: rgba(255, 255, 255, 0.19);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --dim: #64748b;
+      --surface: rgba(255, 255, 255, 0.055);
+      --active: rgba(56, 189, 248, 0.22);
+      --accent: #38bdf8;
+      --ok: #34d399;
+      --shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+    }
+    html[data-theme="prism"] {
+      --bg: linear-gradient(155deg, rgba(24, 16, 46, 0.96), rgba(13, 9, 28, 0.98));
+      --border: rgba(196, 181, 253, 0.24);
+      --accent: #a78bfa;
+      --active: rgba(167, 139, 250, 0.24);
+    }
+    html[data-theme="emerald"] {
+      --bg: linear-gradient(155deg, rgba(8, 28, 25, 0.96), rgba(5, 17, 16, 0.98));
+      --border: rgba(110, 231, 183, 0.24);
+      --accent: #34d399;
+      --active: rgba(52, 211, 153, 0.22);
+    }
+    html[data-theme="mist"] {
+      --bg: linear-gradient(160deg, rgba(248, 250, 252, 0.98), rgba(226, 232, 240, 0.98));
+      --border: rgba(15, 23, 42, 0.16);
+      --text: #0f172a;
+      --muted: #475569;
+      --dim: #64748b;
+      --surface: rgba(15, 23, 42, 0.05);
+      --active: rgba(2, 132, 199, 0.16);
+      --accent: #0284c7;
+      --ok: #059669;
+      --shadow: 0 16px 38px rgba(15, 23, 42, 0.22);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden; background: transparent;
+      font-family: 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+      color: var(--text); user-select: none;
+    }
+    .shell {
+      width: calc(100% - 16px); height: calc(100% - 16px); margin: 8px;
+      border-radius: 20px; background: var(--bg); border: 1px solid var(--border);
+      box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    body.perf-mode .shell { box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); }
+
+    .search-bar {
+      display: flex; align-items: center; gap: 10px;
+      padding: 12px 14px; border-bottom: 1px solid var(--border); flex-shrink: 0;
+    }
+    .s-ico { font-size: 16px; color: var(--accent); flex-shrink: 0; }
+    .s-inp {
+      flex: 1; background: transparent; border: none; outline: none;
+      color: var(--text); font-size: 16px; font-weight: 600; user-select: text;
+      font-family: inherit;
+    }
+    .s-inp::placeholder { color: var(--dim); font-weight: 500; }
+    .s-kbd {
+      padding: 2px 7px; border-radius: 6px; font-size: 9.5px; font-weight: 800;
+      border: 1px solid var(--border); background: var(--surface); color: var(--muted);
+    }
+
+    .results {
+      list-style: none; flex: 1; min-height: 0; overflow-y: auto; padding: 6px 8px;
+      display: flex; flex-direction: column; gap: 3px;
+    }
+    .res-row {
+      display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 11px;
+      border: 1px solid transparent; cursor: pointer;
+      transition: background 0.1s ease;
+    }
+    .res-row:hover { background: var(--surface); }
+    .res-row.selected { background: var(--active); border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+    .res-badge {
+      min-width: 56px; height: 22px; padding: 0 6px; border-radius: 6px;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 8.5px; font-weight: 800; letter-spacing: 0.4px; flex-shrink: 0;
+      text-transform: uppercase; border: 1px solid var(--border); background: var(--surface); color: var(--muted);
+    }
+    .res-badge.math { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, transparent); background: color-mix(in srgb, var(--ok) 15%, transparent); }
+    .res-badge.elem { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: color-mix(in srgb, var(--accent) 15%, transparent); }
+    .res-badge.shelf { color: #c084fc; border-color: rgba(192, 132, 252, 0.45); background: rgba(192, 132, 252, 0.14); }
+
+    .res-meta { flex: 1; min-width: 0; }
+    .res-title { font-size: 13px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .res-sub { font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+    .res-hint { font-size: 9.5px; color: var(--dim); font-weight: 700; flex-shrink: 0; }
+
+    .foot {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 6px 14px; border-top: 1px solid var(--border);
+      font-size: 9.5px; color: var(--dim); flex-shrink: 0;
+    }
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 999px; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="search-bar">
+      <span class="s-ico">⌕</span>
+      <input id="sp-input" type="text" class="s-inp" placeholder="Math, equation, element (Cu, 29), shelf file, task, note..." autocomplete="off" spellcheck="false" />
+      <span class="s-kbd">ESC</span>
+    </div>
+    <ul id="sp-results" class="results"></ul>
+    <div class="foot">
+      <span>Math • 118 Elements • Shelves / Tasks / Notes</span>
+      <span>↑↓ Navigate • Enter Run/Copy • Shift+Enter Calc</span>
+    </div>
+  </div>
+
+  <script src="data/stem-data.js"></script>
+  <script src="modules/number-theory.js"></script>
+  <script src="modules/units.js"></script>
+  <script src="modules/mechanics.js"></script>
+  <script src="modules/stem-math.js"></script>
+  <script src="modules/solver.js"></script>
+  <script src="modules/calculator.js"></script>
+  <script src="spotlight-window.js"></script>
+</body>
+</html>

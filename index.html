@@ -206,15 +206,41 @@
           <div class="segmented-mini" role="group" aria-label="Timer type">
             <button id="mode-countdown-btn" type="button" class="seg-btn active">Timer</button>
             <button id="mode-stopwatch-btn" type="button" class="seg-btn">Flip Clock</button>
+            <button id="mode-analytics-btn" type="button" class="seg-btn">Analytics</button>
           </div>
-          <label id="auto-cycle-wrap" class="micro-toggle" title="Auto-advance Focus -> Short Break -> Long Rest">
-            <input id="auto-cycle-check" type="checkbox" />
-            <span>Auto Cycle</span>
-          </label>
+          <select id="focus-subject-select" class="glass-select compact-subj-sel" title="Tag session with Shelf / Subject" aria-label="Session subject"></select>
           <button id="open-custom-timer-btn" type="button" class="glass-pill-btn accent-soft" title="Set manual timer or save custom preset">
             <svg class="ico-xs" viewBox="0 0 16 16"><path d="M8 3.2v9.6M3.2 8h9.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-            <span>Manual / Save</span>
+            <span>Manual</span>
           </button>
+        </div>
+
+        <label id="auto-cycle-wrap" class="micro-toggle focus-autocycle-line no-drag" title="Auto-advance Focus -> Short Break -> Long Rest">
+          <input id="auto-cycle-check" type="checkbox" />
+          <span>Auto Cycle Focus / Breaks</span>
+        </label>
+
+        <!-- Subject Study Analytics Sub-View -->
+        <div id="analytics-stage" class="analytics-stage hidden no-drag">
+          <div class="analytics-head">
+            <div class="analytics-kpis">
+              <div class="kpi-card"><span class="kpi-lbl">Sessions</span><strong id="an-sessions">0</strong></div>
+              <div class="kpi-card"><span class="kpi-lbl">Total Time</span><strong id="an-total">0m</strong></div>
+              <div class="kpi-card"><span class="kpi-lbl">This Week</span><strong id="an-week">0m</strong></div>
+            </div>
+            <div class="analytics-export-row">
+              <button id="an-export-csv-btn" type="button" class="tiny-pill-toggle">Export CSV</button>
+              <button id="an-export-md-btn" type="button" class="tiny-pill-toggle accent-pill">Export .md</button>
+            </div>
+          </div>
+          <div class="glass-card heatmap-card">
+            <div class="mixer-head"><span class="mixer-label">12-Week Consistency</span><span id="an-hover-info" class="mixer-sub-hint">Hover a day</span></div>
+            <div id="an-heatmap" class="an-heatmap"></div>
+          </div>
+          <div class="glass-card breakdown-card">
+            <div class="mixer-head"><span class="mixer-label">By Subject</span><span class="mixer-sub-hint">Completed sessions</span></div>
+            <div id="an-subjects" class="an-subjects"></div>
+          </div>
         </div>
 
         <!-- Countdown Presets & Saved Timers -->
@@ -355,12 +381,11 @@
           </div>
         </div>
 
-        <!-- Active Shelf Header & One-Click Workspace / Poster Export -->
+        <!-- Active Shelf Header & Markdown Export (NO Launch All) -->
         <div class="shelf-actions-bar no-drag">
           <span id="active-shelf-meta" class="shelf-meta-text">0 items</span>
           <div class="shelf-actions-right">
             <button id="shelf-popout-btn" type="button" class="tiny-pill-toggle" title="Open Quick Floating Shelf (Ctrl+Shift+1)">Pop Out</button>
-            <button id="shelf-launch-all-btn" type="button" class="glass-pill-btn primary-soft" title="Open all items in this shelf">Launch All</button>
             <button id="shelf-export-md-btn" type="button" class="tiny-pill-toggle" title="Export shelf to Markdown">Export .md</button>
             <button id="shelf-delete-btn" type="button" class="icon-btn-sm danger-icon" title="Delete current shelf" aria-label="Delete shelf">
               <svg class="ico-xs" viewBox="0 0 16 16"><path d="M3 4.5h10M6 4.5V3h4v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -572,7 +597,15 @@
               <span class="tool-hk-tag">Ctrl+Shift+4</span>
             </div>
             <span class="tool-tile-title">Screen Whiteboard</span>
-            <span class="tool-tile-sub">Draw, Control PC &amp; Color Wheel</span>
+            <span class="tool-tile-sub">Draw, Snip &amp; Color Wheel</span>
+          </button>
+          <button id="tool-spotlight-btn" type="button" class="glass-card tool-tile tool-tile-wide">
+            <div class="tool-tile-head">
+              <span class="tool-tile-badge cyan">Search</span>
+              <span class="tool-hk-tag">Ctrl+Shift+Space</span>
+            </div>
+            <span class="tool-tile-title">STEM Spotlight</span>
+            <span class="tool-tile-sub">Math, Elements, Shelves &amp; Notes</span>
           </button>
         </div>
 
@@ -667,12 +700,14 @@
               <span id="notes-count" class="notes-count">0 words</span>
             </div>
             <div class="notes-actions">
-              <button id="notes-stamp-btn" type="button" class="tiny-pill-toggle">+ Time</button>
+              <button id="notes-preview-toggle-btn" type="button" class="tiny-pill-toggle accent-pill">Preview</button>
+              <button id="notes-stamp-btn" type="button" class="tiny-pill-toggle" title="Insert timestamp (Ctrl+T)">+ Time</button>
               <button id="notes-copy-btn" type="button" class="tiny-pill-toggle">Copy</button>
               <span id="notes-saved" class="notes-saved">Saved</span>
             </div>
           </div>
-          <textarea id="scratchpad" class="scratchpad no-drag" placeholder="Write notes..."></textarea>
+          <textarea id="scratchpad" class="scratchpad no-drag" placeholder="Write Markdown notes... (# Title, **bold**, - [ ] checklist, Ctrl+T timestamp)"></textarea>
+          <div id="scratchpad-preview" class="scratchpad-preview hidden no-drag"></div>
         </div>
       </section>
     </main>
@@ -683,7 +718,7 @@
         <label for="opacity-slider">Glass</label>
         <input id="opacity-slider" type="range" class="glass-slider footer-slider" min="0.52" max="1" step="0.02" value="0.96" />
       </div>
-      <span class="shortcut-hint" id="footer-mode-hint">Liquid Glass v5.4</span>
+      <span class="shortcut-hint" id="footer-mode-hint">StudyFlow v1.0.0</span>
     </footer>
   </div>
 
@@ -865,9 +900,25 @@
       <label class="setting-toggle-row">
         <div>
           <div class="setting-label">PC Media &amp; App Audio Bridge</div>
-          <div class="setting-desc">Uses PowerShell for external players • Keep OFF for protected course apps</div>
+          <div class="setting-desc">Uses persistent hidden PowerShell • <span id="bridge-status-pill" class="bridge-pill">Idle</span></div>
         </div>
         <input id="pc-bridge-toggle" type="checkbox" class="glass-switch" />
+      </label>
+
+      <label class="setting-toggle-row">
+        <div>
+          <div class="setting-label">Auto-Minimize Hub on Focus Start</div>
+          <div class="setting-desc">Opt-in: switches Hub to Dynamic Island / Clock when timer starts</div>
+        </div>
+        <input id="auto-min-focus-toggle" type="checkbox" class="glass-switch" />
+      </label>
+
+      <label class="setting-toggle-row">
+        <div>
+          <div class="setting-label">Reduce Blur &amp; Transparency (Battery Saver)</div>
+          <div class="setting-desc">Crisp low-GPU translucent surfaces across all 4 themes</div>
+        </div>
+        <input id="perf-mode-toggle" type="checkbox" class="glass-switch" />
       </label>
 
       <!-- Click-to-Record Global Hotkeys (Defaults: Ctrl+Shift+1..6) -->
@@ -916,10 +967,18 @@
               <button type="button" class="hk-clear-one" data-hk-clear="clock" title="Clear hotkey">×</button>
             </div>
           </div>
+          <div class="hotkey-row">
+            <span>STEM Spotlight</span>
+            <div class="hk-ctrl">
+              <button id="hk-spotlight" type="button" class="hotkey-recorder" data-hk-key="spotlight">Ctrl+Shift+Space</button>
+              <button type="button" class="hk-clear-one" data-hk-clear="spotlight" title="Clear hotkey">×</button>
+            </div>
+          </div>
         </div>
         <div class="hotkey-actions">
-          <button id="reset-hotkeys-btn" type="button" class="tiny-pill-toggle">Reset Defaults (1–6)</button>
+          <button id="reset-hotkeys-btn" type="button" class="tiny-pill-toggle">Reset Defaults</button>
           <button id="clear-hotkeys-btn" type="button" class="tiny-pill-toggle">Disable All</button>
+          <button id="reset-positions-btn" type="button" class="tiny-pill-toggle">Reset Window Positions</button>
         </div>
       </div>
 
@@ -927,8 +986,10 @@
         <div class="portable-info-head">
           <span id="portable-badge" class="status-pill on">Portable Mode</span>
           <div class="notes-actions">
+            <button id="export-backup-btn" type="button" class="link-btn">Export Backup</button>
+            <button id="import-backup-btn" type="button" class="link-btn">Import</button>
             <button id="open-captures-dir-btn" type="button" class="link-btn">Captures</button>
-            <button id="open-data-dir-btn" type="button" class="link-btn">Data Folder</button>
+            <button id="open-data-dir-btn" type="button" class="link-btn">Data</button>
           </div>
         </div>
         <div id="portable-path-text" class="portable-path">Loading storage path...</div>
@@ -936,7 +997,7 @@
     </div>
 
     <div class="dialog-foot">
-      <span class="version-label" id="app-version-label">StudyFlow v5.4</span>
+      <span class="version-label" id="app-version-label">StudyFlow v1.0.0</span>
       <button id="done-settings-btn" type="button" class="glass-btn primary" autofocus>Done</button>
     </div>
   </dialog>
@@ -956,6 +1017,11 @@
 
   <div id="toast" class="glass-toast" role="status" aria-live="polite"></div>
 
+  <script src="modules/number-theory.js"></script>
+  <script src="modules/units.js"></script>
+  <script src="modules/mechanics.js"></script>
+  <script src="modules/stem-math.js"></script>
+  <script src="modules/solver.js"></script>
   <script src="modules/calculator.js"></script>
   <script src="renderer.js"></script>
 </body>

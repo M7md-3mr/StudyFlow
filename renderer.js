@@ -45,6 +45,7 @@ const DEFAULT_HOTKEYS = {
   whiteboard: 'CommandOrControl+Shift+4',
   island: 'CommandOrControl+Shift+5',
   clock: 'CommandOrControl+Shift+6',
+  spotlight: 'CommandOrControl+Shift+Space',
 };
 
 const ISLAND_SIZE_PRESETS = [
@@ -140,8 +141,10 @@ const state = {
     closeAction: 'ask',
     alwaysOnTop: true,
     pcAudioBridgeEnabled: false,
+    autoMinimizeOnFocus: false,
+    perfMode: false,
     lastViewMode: 'compact',
-    hotkeysVersion: 7,
+    hotkeysVersion: 8,
     hotkeys: { ...DEFAULT_HOTKEYS },
   },
 };
@@ -228,6 +231,17 @@ const toastEl = document.getElementById('toast');
 // Focus Tab
 const modeCountdownBtn = document.getElementById('mode-countdown-btn');
 const modeStopwatchBtn = document.getElementById('mode-stopwatch-btn');
+const modeAnalyticsBtn = document.getElementById('mode-analytics-btn');
+const focusSubjectSelect = document.getElementById('focus-subject-select');
+const analyticsStage = document.getElementById('analytics-stage');
+const anSessionsEl = document.getElementById('an-sessions');
+const anTotalEl = document.getElementById('an-total');
+const anWeekEl = document.getElementById('an-week');
+const anHeatmapEl = document.getElementById('an-heatmap');
+const anHoverInfoEl = document.getElementById('an-hover-info');
+const anSubjectsEl = document.getElementById('an-subjects');
+const anExportCsvBtn = document.getElementById('an-export-csv-btn');
+const anExportMdBtn = document.getElementById('an-export-md-btn');
 const autoCycleWrap = document.getElementById('auto-cycle-wrap');
 const autoCycleCheck = document.getElementById('auto-cycle-check');
 const openCustomTimerBtn = document.getElementById('open-custom-timer-btn');
@@ -264,7 +278,6 @@ const shelfAddFolderBtn = document.getElementById('shelf-add-folder-btn');
 const shelfAddUrlBtn = document.getElementById('shelf-add-url-btn');
 const shelfPasteClipBtn = document.getElementById('shelf-paste-clip-btn');
 const activeShelfMeta = document.getElementById('active-shelf-meta');
-const shelfLaunchAllBtn = document.getElementById('shelf-launch-all-btn');
 const shelfExportMdBtn = document.getElementById('shelf-export-md-btn');
 const shelfDeleteBtn = document.getElementById('shelf-delete-btn');
 const shelfItemsList = document.getElementById('shelf-items-list');
@@ -321,6 +334,7 @@ const shelfPopoutBtn = document.getElementById('shelf-popout-btn');
 const toolShelfBtn = document.getElementById('tool-shelf-btn');
 const toolMinicalcBtn = document.getElementById('tool-minicalc-btn');
 const toolWhiteboardBtn = document.getElementById('tool-whiteboard-btn');
+const toolSpotlightBtn = document.getElementById('tool-spotlight-btn');
 const toolPeriodicBtn = document.getElementById('tool-periodic-btn');
 
 const calcAngleBtn = document.getElementById('calc-angle-btn');
@@ -351,6 +365,8 @@ const scratchpad = document.getElementById('scratchpad');
 const notesCount = document.getElementById('notes-count');
 const notesSaved = document.getElementById('notes-saved');
 const notesStampBtn = document.getElementById('notes-stamp-btn');
+const notesPreviewToggleBtn = document.getElementById('notes-preview-toggle-btn');
+const scratchpadPreview = document.getElementById('scratchpad-preview');
 const notesCopyBtn = document.getElementById('notes-copy-btn');
 
 // Dialogs
@@ -387,6 +403,12 @@ const startModeSelect = document.getElementById('start-mode-select');
 const closeActionSelect = document.getElementById('close-action-select');
 const startupToggle = document.getElementById('startup-toggle');
 const pcBridgeToggle = document.getElementById('pc-bridge-toggle');
+const bridgeStatusPill = document.getElementById('bridge-status-pill');
+const autoMinFocusToggle = document.getElementById('auto-min-focus-toggle');
+const perfModeToggle = document.getElementById('perf-mode-toggle');
+const resetPositionsBtn = document.getElementById('reset-positions-btn');
+const exportBackupBtn = document.getElementById('export-backup-btn');
+const importBackupBtn = document.getElementById('import-backup-btn');
 const hkButtons = {
   shelf: document.getElementById('hk-shelf'),
   calc: document.getElementById('hk-calc'),
@@ -394,7 +416,12 @@ const hkButtons = {
   whiteboard: document.getElementById('hk-whiteboard'),
   island: document.getElementById('hk-island'),
   clock: document.getElementById('hk-clock'),
+  spotlight: document.getElementById('hk-spotlight'),
 };
+let hotkeyStatusCache = {};
+let focusSubView = 'timer';
+let studySessionsCache = [];
+let notesPreviewActive = false;
 const islandScaleSlider = document.getElementById('island-scale-slider');
 const islandSizeVal = document.getElementById('island-size-val');
 const saveIslandSizeBtn = document.getElementById('save-island-size-btn');
@@ -1045,6 +1072,10 @@ function stopTimerIntervalOnly() {
 
 function startTimer() {
   if (state.running) return;
+  if (focusSubView === 'analytics') {
+    focusSubView = 'timer';
+    syncTimerModeVisibility();
+  }
   if (state.timerType === 'countdown' && state.remainingSecs <= 0) state.remainingSecs = state.durationSecs;
   state.running = true;
   reportTimerStateToMain();
@@ -1064,7 +1095,6 @@ function startTimer() {
       }
       if (left <= 0) completeSession(true);
     } else {
-      // Unlimited upward count — no cap!
       const elapsed = Math.floor((Date.now() - stopwatchAnchorMs) / 1000);
       if (elapsed !== state.stopwatchSecs) {
         state.stopwatchSecs = elapsed;
@@ -1073,6 +1103,12 @@ function startTimer() {
     }
   }, 250);
   updateTimerUI();
+
+  if (state.settings.autoMinimizeOnFocus && state.viewMode === 'expanded') {
+    setTimeout(() => {
+      if (state.running && state.viewMode === 'expanded') switchViewMode('compact');
+    }, 180);
+  }
 }
 
 function pauseTimer() {
@@ -1136,8 +1172,20 @@ function completeSession(naturalFinish = false) {
     const loggedMins = Math.max(1, Math.round(elapsedSecs / 60));
     recordStudyMinutes(loggedMins);
     state.cycleCount += 1;
-    window.studyAPI.notify('StudyFlow Session Logged', `Great work! +${loggedMins}m logged (${state.todayMinutes}m today).`);
-    showToast(`+${loggedMins}m study session logged!`);
+    const subj = (focusSubjectSelect && focusSubjectSelect.value) || 'General';
+    if (window.studyAPI.saveStudySession) {
+      window.studyAPI.saveStudySession({
+        mode: state.timerType === 'stopwatch' ? 'stopwatch' : 'pomodoro',
+        subject: subj,
+        label: state.label || (state.timerType === 'stopwatch' ? 'Flip Clock' : 'Pomodoro'),
+        durationSec: Math.max(30, elapsedSecs),
+        endedAt: Date.now(),
+      }).then((list) => {
+        if (Array.isArray(list)) { studySessionsCache = list; if (focusSubView === 'analytics') renderAnalytics(); }
+      }).catch(() => {});
+    }
+    window.studyAPI.notify('StudyFlow Session Logged', `Great work! +${loggedMins}m (${subj}) logged.`);
+    showToast(`+${loggedMins}m (${subj}) logged!`);
   } else {
     window.studyAPI.notify('Break Finished', 'Ready to jump back into focus?');
     showToast('Break finished!');
@@ -1177,20 +1225,115 @@ function triggerFlipAnim(el, newVal, prevVal) {
 }
 
 function syncTimerModeVisibility() {
-  const isSw = state.timerType === 'stopwatch';
-  modeCountdownBtn.classList.toggle('active', !isSw);
+  const isAn = focusSubView === 'analytics';
+  const isSw = !isAn && state.timerType === 'stopwatch';
+  modeCountdownBtn.classList.toggle('active', !isAn && !isSw);
   modeStopwatchBtn.classList.toggle('active', isSw);
-  countdownPresetsArea.classList.toggle('hidden', isSw);
-  countdownStage.classList.toggle('hidden', isSw);
-  nudgeRow.classList.toggle('hidden', isSw);
-  autoCycleWrap.classList.toggle('hidden', isSw);
-  flipclockStage.classList.toggle('hidden', !isSw);
+  if (modeAnalyticsBtn) modeAnalyticsBtn.classList.toggle('active', isAn);
+  if (analyticsStage) analyticsStage.classList.toggle('hidden', !isAn);
+  countdownPresetsArea.classList.toggle('hidden', isAn || isSw);
+  countdownStage.classList.toggle('hidden', isAn || isSw);
+  nudgeRow.classList.toggle('hidden', isAn || isSw);
+  autoCycleWrap.classList.toggle('hidden', isAn || isSw);
+  flipclockStage.classList.toggle('hidden', isAn || !isSw);
+  const ctrlRow = document.querySelector('#tab-focus .timer-controls');
+  if (ctrlRow) ctrlRow.classList.toggle('hidden', isAn);
+  const hudCard = document.querySelector('#tab-focus .video-hud-card');
+  if (hudCard) hudCard.classList.toggle('hidden', isAn);
+  const pinnedCard = document.querySelector('#tab-focus .pinned-goal-card');
+  if (pinnedCard) pinnedCard.classList.toggle('hidden', isAn);
+  syncSubjectDropdown();
 
   document.querySelectorAll('#builtin-presets .preset-chip').forEach((chip) => {
-    chip.classList.toggle('active', !isSw && chip.dataset.presetId === state.presetId);
+    chip.classList.toggle('active', !isAn && !isSw && chip.dataset.presetId === state.presetId);
   });
   document.querySelectorAll('#custom-presets-list .saved-timer-chip').forEach((chip) => {
-    chip.classList.toggle('active', !isSw && chip.dataset.presetId === state.presetId);
+    chip.classList.toggle('active', !isAn && !isSw && chip.dataset.presetId === state.presetId);
+  });
+}
+
+function syncSubjectDropdown() {
+  if (!focusSubjectSelect) return;
+  const prev = focusSubjectSelect.value || 'General';
+  const names = ['General', ...state.shelves.map((s) => s.name).filter((n) => n && n !== 'General')];
+  const unique = [...new Set(names)];
+  focusSubjectSelect.innerHTML = '';
+  unique.forEach((n) => {
+    const o = document.createElement('option');
+    o.value = n; o.textContent = n;
+    focusSubjectSelect.appendChild(o);
+  });
+  focusSubjectSelect.value = unique.includes(prev) ? prev : 'General';
+  if (typeof syncGlassSelect === 'function') syncGlassSelect(focusSubjectSelect);
+}
+
+function renderAnalytics() {
+  if (!anHeatmapEl || !anSubjectsEl) return;
+  const list = Array.isArray(studySessionsCache) ? studySessionsCache : [];
+  const totalSec = list.reduce((s, x) => s + (Number(x.durationSec) || 0), 0);
+  const weekCutoff = Date.now() - 7 * 86400000;
+  const weekSec = list.filter((x) => (Number(x.endedAt) || 0) >= weekCutoff).reduce((s, x) => s + (Number(x.durationSec) || 0), 0);
+  const fmtDur = (sec) => {
+    const m = Math.round(sec / 60);
+    return m >= 60 ? `${(m / 60).toFixed(1)}h` : `${m}m`;
+  };
+  anSessionsEl.textContent = String(list.length);
+  anTotalEl.textContent = fmtDur(totalSec);
+  anWeekEl.textContent = fmtDur(weekSec);
+
+  const byDate = {};
+  list.forEach((x) => { if (x.date) byDate[x.date] = (byDate[x.date] || 0) + (Number(x.durationSec) || 0); });
+  const cell = 13, gap = 3, cols = 12, rows = 7;
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(svgNS, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${cols * (cell + gap) - gap} ${rows * (cell + gap) - gap}`);
+  svg.setAttribute('class', 'an-heatmap-svg');
+  for (let i = 83; i >= 0; i--) {
+    const d = new Date(today); d.setDate(today.getDate() - i);
+    const key = d.toISOString().slice(0, 10);
+    const mins = Math.round((byDate[key] || 0) / 60);
+    const idx = 83 - i;
+    const c = Math.floor(idx / 7);
+    const r = idx % 7;
+    const lvl = mins === 0 ? 0 : mins < 25 ? 1 : mins < 60 ? 2 : mins < 120 ? 3 : 4;
+    const rect = document.createElementNS(svgNS, 'rect');
+    rect.setAttribute('x', String(c * (cell + gap)));
+    rect.setAttribute('y', String(r * (cell + gap)));
+    rect.setAttribute('width', String(cell));
+    rect.setAttribute('height', String(cell));
+    rect.setAttribute('rx', '3');
+    rect.setAttribute('class', `hm-cell hm-${lvl}`);
+    rect.addEventListener('mouseenter', () => { if (anHoverInfoEl) anHoverInfoEl.textContent = `${key}: ${mins}m`; });
+    svg.appendChild(rect);
+  }
+  anHeatmapEl.innerHTML = '';
+  anHeatmapEl.appendChild(svg);
+
+  anSubjectsEl.innerHTML = '';
+  if (list.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'an-empty';
+    empty.textContent = 'No completed sessions yet — finish a Pomodoro or log a Flip Clock session to see your breakdown.';
+    anSubjectsEl.appendChild(empty);
+    return;
+  }
+  const bySubj = {};
+  list.forEach((x) => { const k = x.subject || 'General'; bySubj[k] = (bySubj[k] || 0) + (Number(x.durationSec) || 0); });
+  const sorted = Object.entries(bySubj).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const maxSec = sorted[0][1] || 1;
+  sorted.forEach(([subj, sec]) => {
+    const row = document.createElement('div'); row.className = 'an-subj-row';
+    const meta = document.createElement('div'); meta.className = 'an-subj-meta';
+    const nEl = document.createElement('span'); nEl.textContent = subj;
+    const vEl = document.createElement('strong'); vEl.textContent = fmtDur(sec);
+    meta.append(nEl, vEl);
+    const track = document.createElement('div'); track.className = 'an-subj-track';
+    const fill = document.createElement('div'); fill.className = 'an-subj-fill';
+    fill.style.width = `${Math.max(4, Math.round((sec / maxSec) * 100))}%`;
+    track.appendChild(fill);
+    row.append(meta, track);
+    anSubjectsEl.appendChild(row);
   });
 }
 
@@ -1446,7 +1589,7 @@ function renderShelves() {
     li.addEventListener('dragstart', (e) => {
       if ((item.kind === 'file' || item.kind === 'folder') && item.filePath) {
         e.preventDefault();
-        window.studyAPI.startFileDrag(item.filePath);
+        window.studyAPI.startFileDrag([item.filePath]);
       } else if (item.kind === 'url' && item.url) {
         isInternalShelfDrag = true;
         e.dataTransfer.effectAllowed = 'copyLink';
@@ -2500,19 +2643,43 @@ opacitySlider.addEventListener('input', () => {
 
 // Timer & Flip Stopwatch Events
 modeCountdownBtn.addEventListener('click', () => {
-  if (state.timerType === 'countdown') return;
-  stopTimerIntervalOnly();
-  state.timerType = 'countdown';
+  focusSubView = 'timer';
+  if (state.timerType !== 'countdown') {
+    stopTimerIntervalOnly();
+    state.timerType = 'countdown';
+  }
   syncTimerModeVisibility();
   updateTimerUI();
 });
 
 modeStopwatchBtn.addEventListener('click', () => {
-  if (state.timerType === 'stopwatch') return;
-  stopTimerIntervalOnly();
-  state.timerType = 'stopwatch';
+  focusSubView = 'timer';
+  if (state.timerType !== 'stopwatch') {
+    stopTimerIntervalOnly();
+    state.timerType = 'stopwatch';
+  }
   syncTimerModeVisibility();
   updateTimerUI();
+});
+
+if (modeAnalyticsBtn) {
+  modeAnalyticsBtn.addEventListener('click', async () => {
+    focusSubView = 'analytics';
+    syncTimerModeVisibility();
+    if (window.studyAPI.loadStudySessions) {
+      const list = await window.studyAPI.loadStudySessions();
+      if (Array.isArray(list)) studySessionsCache = list;
+    }
+    renderAnalytics();
+  });
+}
+if (anExportCsvBtn) anExportCsvBtn.addEventListener('click', async () => {
+  const res = await window.studyAPI.exportAnalyticsReport('csv');
+  if (res?.ok) showToast('Analytics exported as CSV');
+});
+if (anExportMdBtn) anExportMdBtn.addEventListener('click', async () => {
+  const res = await window.studyAPI.exportAnalyticsReport('md');
+  if (res?.ok) showToast('Analytics exported as Markdown');
 });
 
 autoCycleCheck.addEventListener('change', () => {
@@ -2698,13 +2865,6 @@ shelfModalForm.addEventListener('submit', (e) => {
     addItemsToActiveShelf([{ id: `url-${Date.now()}`, kind: 'url', name: title, ext: 'LINK', url: normalized, addedAt: Date.now() }]);
     shelfModalDialog.close();
   }
-});
-
-shelfLaunchAllBtn.addEventListener('click', async () => {
-  const active = getActiveShelf();
-  if (!active || !active.items.length) { showToast('Shelf is empty'); return; }
-  const res = await window.studyAPI.launchShelfWorkspace(active.items);
-  showToast(`Launched ${res?.launched || 0} workspace item${res?.launched === 1 ? '' : 's'}`);
 });
 
 shelfExportMdBtn.addEventListener('click', async () => {
@@ -2986,6 +3146,7 @@ toolShelfBtn.addEventListener('click', () => window.studyAPI.openShelfWindow());
 toolMinicalcBtn.addEventListener('click', () => window.studyAPI.openCalcWindow());
 toolPeriodicBtn.addEventListener('click', () => window.studyAPI.openPeriodicWindow());
 toolWhiteboardBtn.addEventListener('click', () => window.studyAPI.openScreenOverlay());
+if (toolSpotlightBtn) toolSpotlightBtn.addEventListener('click', () => window.studyAPI.openSpotlightWindow());
 
 calcAngleBtn.addEventListener('click', () => {
   state.calcDeg = !state.calcDeg;
@@ -3086,13 +3247,105 @@ scratchpad.addEventListener('input', () => {
   clearTimeout(noteSaveTimer);
   noteSaveTimer = setTimeout(() => { persist(); notesSaved.textContent = 'Saved'; }, 300);
 });
-notesStampBtn.addEventListener('click', () => {
-  const stamp = `[${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}] `;
+function escapeMdHtml(s) {
+  return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function renderSafeMarkdownPreview() {
+  if (!scratchpadPreview) return;
+  const lines = (scratchpad.value || '').split(/\r?\n/);
+  const frag = document.createDocumentFragment();
+  let inCode = false;
+  let codeBuf = [];
+  const flushCode = () => {
+    if (!codeBuf.length) return;
+    const pre = document.createElement('pre'); pre.className = 'md-pre';
+    const code = document.createElement('code'); code.textContent = codeBuf.join('\n');
+    pre.appendChild(code); frag.appendChild(pre); codeBuf = [];
+  };
+  const inlineFormat = (text) => {
+    let h = escapeMdHtml(text);
+    h = h.replace(/`([^`]+)`/g, '<code class="md-code">$1</code>');
+    h = h.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    h = h.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+    return h;
+  };
+  lines.forEach((raw, idx) => {
+    if (raw.trim().startsWith('```')) {
+      if (inCode) { flushCode(); inCode = false; } else inCode = true;
+      return;
+    }
+    if (inCode) { codeBuf.push(raw); return; }
+    const chk = raw.match(/^\s*-\s+\[([ xX])\]\s+(.*)$/);
+    if (chk) {
+      const lbl = document.createElement('label'); lbl.className = 'md-check';
+      const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = chk[1].toLowerCase() === 'x';
+      cb.addEventListener('change', () => {
+        const all = scratchpad.value.split(/\r?\n/);
+        if (all[idx] !== undefined) {
+          all[idx] = all[idx].replace(/\[([ xX])\]/, cb.checked ? '[x]' : '[ ]');
+          scratchpad.value = all.join('\n');
+          scratchpad.dispatchEvent(new Event('input'));
+          renderSafeMarkdownPreview();
+        }
+      });
+      const sp = document.createElement('span');
+      if (cb.checked) sp.classList.add('md-done');
+      sp.innerHTML = inlineFormat(chk[2]);
+      lbl.append(cb, sp); frag.appendChild(lbl); return;
+    }
+    const h = raw.match(/^(#{1,3})\s+(.*)$/);
+    if (h) {
+      const el = document.createElement(`h${h[1].length + 2}`); el.className = `md-h${h[1].length}`;
+      el.innerHTML = inlineFormat(h[2]); frag.appendChild(el); return;
+    }
+    const li = raw.match(/^\s*[-*]\s+(.*)$/);
+    if (li) {
+      const p = document.createElement('div'); p.className = 'md-li';
+      p.innerHTML = `• ${inlineFormat(li[1])}`; frag.appendChild(p); return;
+    }
+    if (!raw.trim()) { const br = document.createElement('div'); br.className = 'md-gap'; frag.appendChild(br); return; }
+    const p = document.createElement('p'); p.className = 'md-p'; p.innerHTML = inlineFormat(raw); frag.appendChild(p);
+  });
+  flushCode();
+  scratchpadPreview.innerHTML = '';
+  scratchpadPreview.appendChild(frag);
+}
+
+function insertNoteTimestamp() {
+  let stamp;
+  if (state.running) {
+    const secs = state.timerType === 'stopwatch' ? state.stopwatchSecs : Math.max(0, state.durationSecs - state.remainingSecs);
+    const h = Math.floor(secs / 3600), m = Math.floor((secs % 3600) / 60), s = secs % 60;
+    stamp = h > 0
+      ? `[${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}] `
+      : `[${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}] `;
+  } else {
+    stamp = `[${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}] `;
+  }
   const s = scratchpad.selectionStart ?? scratchpad.value.length;
   const pre = s > 0 && scratchpad.value[s - 1] !== '\n' ? '\n' : '';
   scratchpad.setRangeText(`${pre}${stamp}`, s, scratchpad.selectionEnd ?? s, 'end');
   scratchpad.dispatchEvent(new Event('input'));
   scratchpad.focus();
+}
+
+notesStampBtn.addEventListener('click', insertNoteTimestamp);
+if (notesPreviewToggleBtn && scratchpadPreview) {
+  notesPreviewToggleBtn.addEventListener('click', () => {
+    notesPreviewActive = !notesPreviewActive;
+    notesPreviewToggleBtn.textContent = notesPreviewActive ? 'Edit' : 'Preview';
+    scratchpad.classList.toggle('hidden', notesPreviewActive);
+    scratchpadPreview.classList.toggle('hidden', !notesPreviewActive);
+    if (notesPreviewActive) renderSafeMarkdownPreview();
+    else scratchpad.focus();
+  });
+}
+scratchpad.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 't') {
+    e.preventDefault();
+    insertNoteTimestamp();
+  }
 });
 notesCopyBtn.addEventListener('click', async () => {
   if (!scratchpad.value.trim()) { showToast('Notes are empty'); return; }
@@ -3112,15 +3365,20 @@ function syncHotkeyUI() {
     if (!btn) continue;
     const isRec = recordingHotkeyKey === key;
     const val = hk[key] || '';
+    const st = hotkeyStatusCache[key];
+    const hasConflict = Boolean(!isRec && val && st && st.ok === false);
     btn.classList.toggle('recording', isRec);
     btn.classList.toggle('disabled', !isRec && !val);
-    btn.textContent = isRec ? 'Press shortcut...' : formatAccelDisplay(val);
+    btn.classList.toggle('conflict', hasConflict);
+    btn.title = hasConflict ? '⚠ Shortcut is already claimed by another Windows app — click to rebind' : 'Click to record shortcut';
+    btn.textContent = isRec ? 'Press shortcut...' : (hasConflict ? `⚠ ${formatAccelDisplay(val)}` : formatAccelDisplay(val));
   }
   const tileMap = [
     [toolShelfBtn, hk.shelf],
     [toolMinicalcBtn, hk.calc],
     [toolPeriodicBtn, hk.periodic],
     [toolWhiteboardBtn, hk.whiteboard],
+    [toolSpotlightBtn, hk.spotlight],
   ];
   for (const [tile, accel] of tileMap) {
     const tag = tile?.querySelector('.tool-hk-tag');
@@ -3162,13 +3420,34 @@ function keyEventToAccelerator(e) {
 
 async function applyAndSaveHotkeys(nextHotkeys, toastLabel = '') {
   state.settings.hotkeys = { ...nextHotkeys };
-  state.settings.hotkeysVersion = 7;
+  state.settings.hotkeysVersion = 8;
   const status = await window.studyAPI.setCustomHotkeys(state.settings.hotkeys);
+  hotkeyStatusCache = status || {};
   persist();
   syncHotkeyUI();
-  const failed = Object.entries(status || {}).filter(([, v]) => v && v.bound && !v.ok).map(([k]) => k);
-  if (failed.length) showToast(`Shortcut in use by another app: ${failed.join(', ')}`);
+  const failed = Object.entries(hotkeyStatusCache).filter(([, v]) => v && v.bound && !v.ok).map(([k]) => k);
+  if (failed.length) showToast(`Shortcut conflict: ${failed.join(', ')}`);
   else if (toastLabel) showToast(toastLabel);
+}
+
+function updateBridgeStatusPill(st) {
+  if (!bridgeStatusPill) return;
+  if (!st || !st.enabled) {
+    bridgeStatusPill.textContent = 'Off (Course-Safe)';
+    bridgeStatusPill.className = 'bridge-pill';
+  } else if (st.disabledByCrash) {
+    bridgeStatusPill.textContent = 'Auto-paused (errors)';
+    bridgeStatusPill.className = 'bridge-pill warn';
+  } else if (st.ready) {
+    bridgeStatusPill.textContent = 'Connected';
+    bridgeStatusPill.className = 'bridge-pill ok';
+  } else if (st.running) {
+    bridgeStatusPill.textContent = 'Starting...';
+    bridgeStatusPill.className = 'bridge-pill';
+  } else {
+    bridgeStatusPill.textContent = 'Standby';
+    bridgeStatusPill.className = 'bridge-pill';
+  }
 }
 
 // Settings & Close Dialog Events
@@ -3184,6 +3463,10 @@ settingsBtn.addEventListener('click', async () => {
   syncGlassSelect(closeActionSelect);
   startupToggle.checked = Boolean(info?.openAtLogin);
   if (pcBridgeToggle) pcBridgeToggle.checked = Boolean(state.settings.pcAudioBridgeEnabled);
+  if (autoMinFocusToggle) autoMinFocusToggle.checked = Boolean(state.settings.autoMinimizeOnFocus);
+  if (perfModeToggle) perfModeToggle.checked = Boolean(state.settings.perfMode);
+  if (info?.hotkeyStatus) hotkeyStatusCache = info.hotkeyStatus;
+  if (info?.bridgeStatus) updateBridgeStatusPill(info.bridgeStatus);
 
   recordingHotkeyKey = null;
   syncHotkeyUI();
@@ -3192,7 +3475,7 @@ settingsBtn.addEventListener('click', async () => {
   portableBadge.textContent = info?.isPortable ? 'Portable Mode' : 'Installed Mode';
   portableBadge.className = `status-pill ${info?.isPortable ? 'on' : 'off'}`;
   portablePathText.textContent = info?.dataDir || '';
-  appVersionLabel.textContent = `StudyFlow v${info?.version || '5.4.0'}`;
+  appVersionLabel.textContent = `StudyFlow v${info?.version || '1.0.0'}`;
   settingsDialog.showModal();
 });
 closeSettingsDialogBtn.addEventListener('click', () => { recordingHotkeyKey = null; settingsDialog.close(); });
@@ -3298,14 +3581,45 @@ if (pcBridgeToggle) {
   pcBridgeToggle.addEventListener('change', () => applyPcBridgeSetting(pcBridgeToggle.checked));
 }
 
+if (autoMinFocusToggle) {
+  autoMinFocusToggle.addEventListener('change', () => {
+    state.settings.autoMinimizeOnFocus = autoMinFocusToggle.checked;
+    persist();
+    showToast(autoMinFocusToggle.checked ? 'Auto-Minimize on Focus Start enabled' : 'Auto-Minimize off');
+  });
+}
+if (perfModeToggle) {
+  perfModeToggle.addEventListener('change', async () => {
+    state.settings.perfMode = perfModeToggle.checked;
+    document.body.classList.toggle('perf-mode', state.settings.perfMode);
+    if (window.studyAPI.setPerfMode) await window.studyAPI.setPerfMode(state.settings.perfMode);
+    persist();
+    showToast(state.settings.perfMode ? 'Battery Saver mode enabled' : 'Full Liquid Glass blur restored');
+  });
+}
+if (resetPositionsBtn) resetPositionsBtn.addEventListener('click', () => {
+  window.studyAPI.resetAllWindowPositions();
+  showToast('All window positions reset to primary display');
+});
+if (exportBackupBtn) exportBackupBtn.addEventListener('click', async () => {
+  const res = await window.studyAPI.exportFullBackup();
+  if (res?.ok) showToast('Full backup exported (.json)');
+  else if (!res?.canceled) showToast(`Backup failed: ${res?.error || 'error'}`);
+});
+if (importBackupBtn) importBackupBtn.addEventListener('click', async () => {
+  const res = await window.studyAPI.importFullBackup();
+  if (res?.ok) { showToast('Backup restored — reloading...'); setTimeout(() => location.reload(), 500); }
+  else if (!res?.canceled) showToast(`Import failed: ${res?.error || 'error'}`);
+});
+
 resetHotkeysBtn.addEventListener('click', async () => {
   recordingHotkeyKey = null;
-  await applyAndSaveHotkeys({ ...DEFAULT_HOTKEYS }, 'Restored default shortcuts (Ctrl+Shift+1–6)');
+  await applyAndSaveHotkeys({ ...DEFAULT_HOTKEYS }, 'Restored default shortcuts');
 });
 
 clearHotkeysBtn.addEventListener('click', async () => {
   recordingHotkeyKey = null;
-  await applyAndSaveHotkeys({ shelf: '', calc: '', periodic: '', whiteboard: '', island: '', clock: '' }, 'All global hotkeys disabled');
+  await applyAndSaveHotkeys({ shelf: '', calc: '', periodic: '', whiteboard: '', island: '', clock: '', spotlight: '' }, 'All global hotkeys disabled');
 });
 
 openDataDirBtn.addEventListener('click', () => window.studyAPI.openDataFolder());
@@ -3750,18 +4064,16 @@ function initGlassSelects() {
 
     if (saved.settings && typeof saved.settings === 'object') {
       const hkVer = Number(saved.settings.hotkeysVersion || 0);
-      const mergedHotkeys = hkVer >= 7
+      const mergedHotkeys = hkVer >= 8
         ? { ...DEFAULT_HOTKEYS, ...(saved.settings.hotkeys || {}) }
-        : hkVer >= 5
+        : hkVer >= 7
           ? {
             ...DEFAULT_HOTKEYS,
             ...(saved.settings.hotkeys || {}),
-            island: saved.settings.hotkeys?.island || DEFAULT_HOTKEYS.island,
-            clock: saved.settings.hotkeys?.clock || DEFAULT_HOTKEYS.clock,
+            spotlight: saved.settings.hotkeys?.spotlight || DEFAULT_HOTKEYS.spotlight,
           }
           : { ...DEFAULT_HOTKEYS };
       delete mergedHotkeys.ocr;
-      delete mergedHotkeys.spotlight;
       delete mergedHotkeys.timer;
       state.settings = {
         ...state.settings,
@@ -3771,10 +4083,30 @@ function initGlassSelects() {
         savedIslandSizes: Array.isArray(saved.settings.savedIslandSizes) ? saved.settings.savedIslandSizes : [],
         savedClockSizes: Array.isArray(saved.settings.savedClockSizes) ? saved.settings.savedClockSizes : [],
         hotkeys: mergedHotkeys,
-        hotkeysVersion: 7,
+        hotkeysVersion: 8,
       };
       if (saved.settings.clockCorner) state.clockCorner = saved.settings.clockCorner;
     }
+  }
+
+  document.body.classList.toggle('perf-mode', Boolean(state.settings.perfMode));
+  if (window.studyAPI.onPerfModeChanged) window.studyAPI.onPerfModeChanged((on) => {
+    state.settings.perfMode = Boolean(on);
+    document.body.classList.toggle('perf-mode', Boolean(on));
+  });
+  if (window.studyAPI.onBridgeStatus) window.studyAPI.onBridgeStatus(updateBridgeStatusPill);
+  if (window.studyAPI.onStudySessionsUpdated) window.studyAPI.onStudySessionsUpdated((list) => {
+    if (Array.isArray(list)) { studySessionsCache = list; if (focusSubView === 'analytics') renderAnalytics(); }
+  });
+  if (window.studyAPI.onSwitchHubTab) window.studyAPI.onSwitchHubTab((tab) => {
+    const btn = document.querySelector(`.tab[data-tab="${tab}"]`);
+    if (btn) btn.click();
+  });
+  if (window.studyAPI.getHotkeyStatus) {
+    window.studyAPI.getHotkeyStatus().then((st) => { hotkeyStatusCache = st || {}; syncHotkeyUI(); }).catch(() => {});
+  }
+  if (window.studyAPI.loadStudySessions) {
+    window.studyAPI.loadStudySessions().then((list) => { if (Array.isArray(list)) studySessionsCache = list; }).catch(() => {});
   }
 
   applyTheme(state.settings.theme || 'obsidian');

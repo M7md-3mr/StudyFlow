@@ -187,7 +187,11 @@ function syncColorStudioUI(skipHex = false, skipRgb = false) {
 function pushRecentColor(hex) {
   const up = hex.toUpperCase();
   recentColors = [up, ...recentColors.filter((c) => c.toUpperCase() !== up)].slice(0, 6);
-  renderRecentColors();
+  window.overlayAPI.onPrefs && window.overlayAPI.onPrefs((p) => {
+  if (typeof p?.perfMode === 'boolean') document.body.classList.toggle('perf-mode', p.perfMode);
+});
+
+renderRecentColors();
 }
 
 function renderRecentColors() {
@@ -237,6 +241,10 @@ function reportInteractiveRects() {
   if (colorPopover.classList.contains('open')) {
     const pr = colorPopover.getBoundingClientRect();
     rects.push({ x: pr.left, y: pr.top, width: pr.width, height: pr.height });
+  }
+  if (snipActions.style.display !== 'none') {
+    const sr = snipActions.getBoundingClientRect();
+    rects.push({ x: sr.left, y: sr.top, width: sr.width, height: sr.height });
   }
   window.overlayAPI.setInteractiveRects(rects);
 }
@@ -440,10 +448,93 @@ function updateHistoryButtons() {
   redoBtn.disabled = redoStack.length === 0;
 }
 
+const MAX_HISTORY = 40;
+const snipBox = document.getElementById('snip-box');
+const snipActions = document.getElementById('snip-actions');
+let snipStart = null;
+let snipRect = null;
+let snipDataUrl = '';
+let snipBusy = false;
+
+function cancelSnip() {
+  snipStart = null;
+  snipRect = null;
+  snipDataUrl = '';
+  snipBox.style.display = 'none';
+  snipActions.style.display = 'none';
+  reportInteractiveRects();
+}
+
+async function finalizeSnipRegion(rect) {
+  if (!rect || rect.w < 12 || rect.h < 12 || snipBusy) { cancelSnip(); return; }
+  snipBusy = true;
+  snipRect = rect;
+  try {
+    const cap = await window.overlayAPI.captureActiveDisplay();
+    if (!cap || !cap.ok || !cap.dataUrl) { toast('Screen capture failed'); cancelSnip(); return; }
+    const img = new Image();
+    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = cap.dataUrl; });
+    const sx = Math.round(rect.x * dpr);
+    const sy = Math.round(rect.y * dpr);
+    const sw = Math.round(rect.w * dpr);
+    const sh = Math.round(rect.h * dpr);
+    const out = document.createElement('canvas');
+    out.width = Math.max(1, sw);
+    out.height = Math.max(1, sh);
+    const octx = out.getContext('2d');
+    const ratioX = img.naturalWidth / Math.max(1, drawCanvas.width);
+    const ratioY = img.naturalHeight / Math.max(1, drawCanvas.height);
+    octx.drawImage(img, sx * ratioX, sy * ratioY, sw * ratioX, sh * ratioY, 0, 0, sw, sh);
+    if (boardMode !== 'transparent') {
+      octx.save();
+      octx.setTransform(dpr, 0, 0, dpr, -sx, -sy);
+      drawBoard(octx, true);
+      octx.restore();
+    }
+    octx.drawImage(committed, sx, sy, sw, sh, 0, 0, sw, sh);
+    snipDataUrl = out.toDataURL('image/png');
+    snipBox.style.display = 'block';
+    snipBox.style.left = `${rect.x}px`;
+    snipBox.style.top = `${rect.y}px`;
+    snipBox.style.width = `${rect.w}px`;
+    snipBox.style.height = `${rect.h}px`;
+    snipActions.style.display = 'inline-flex';
+    const actTop = rect.y + rect.h + 8 + 44 > cssH ? Math.max(8, rect.y - 46) : rect.y + rect.h + 8;
+    const actLeft = Math.max(8, Math.min(cssW - 320, rect.x));
+    snipActions.style.left = `${actLeft}px`;
+    snipActions.style.top = `${actTop}px`;
+    reportInteractiveRects();
+  } catch {
+    toast('Snip error');
+    cancelSnip();
+  } finally {
+    snipBusy = false;
+  }
+}
+
+document.getElementById('snip-copy-btn').addEventListener('click', () => {
+  if (snipDataUrl) window.overlayAPI.copySnipPng(snipDataUrl);
+  cancelSnip();
+});
+document.getElementById('snip-shelf-btn').addEventListener('click', () => {
+  if (snipDataUrl) window.overlayAPI.saveSnipToShelf(snipDataUrl, 'Whiteboard-Snip');
+  cancelSnip();
+});
+document.getElementById('snip-saveas-btn').addEventListener('click', () => {
+  if (snipDataUrl) window.overlayAPI.saveSnipAs(snipDataUrl);
+  cancelSnip();
+});
+document.getElementById('snip-cancel-btn').addEventListener('click', cancelSnip);
+
 function commitStroke(s) {
   strokes.push(s);
+  if (strokes.length > MAX_HISTORY) {
+    strokes.shift();
+    rebuildCommitted();
+  } else {
+    renderStroke(cctx, s);
+  }
   redoStack = [];
-  renderStroke(cctx, s);
   refreshLive();
   updateHistoryButtons();
 }
@@ -710,6 +801,17 @@ drawCanvas.addEventListener('pointerdown', (e) => {
     toggleColorPopover(false);
     return;
   }
+  if (tool === 'snip') {
+    cancelSnip();
+    snipStart = { x: e.clientX, y: e.clientY };
+    drawCanvas.setPointerCapture(e.pointerId);
+    snipBox.style.display = 'block';
+    snipBox.style.left = `${e.clientX}px`;
+    snipBox.style.top = `${e.clientY}px`;
+    snipBox.style.width = '0px';
+    snipBox.style.height = '0px';
+    return;
+  }
   if (tool === 'text') {
     openTextBox(e.clientX, e.clientY);
     return;
@@ -727,7 +829,19 @@ drawCanvas.addEventListener('pointerdown', (e) => {
 
 drawCanvas.addEventListener('pointermove', (e) => {
   if (interactMode) return;
-  if (tool !== 'text') {
+  if (tool === 'snip') {
+    if (!snipStart) return;
+    const x = Math.min(snipStart.x, e.clientX);
+    const y = Math.min(snipStart.y, e.clientY);
+    const w = Math.abs(e.clientX - snipStart.x);
+    const h = Math.abs(e.clientY - snipStart.y);
+    snipBox.style.left = `${x}px`;
+    snipBox.style.top = `${y}px`;
+    snipBox.style.width = `${w}px`;
+    snipBox.style.height = `${h}px`;
+    return;
+  }
+  if (tool !== 'text' && !document.hidden) {
     cursorRing.style.display = 'block';
     cursorRing.style.left = `${e.clientX}px`;
     cursorRing.style.top = `${e.clientY}px`;
@@ -759,7 +873,18 @@ function finishStroke() {
   commitStroke(s);
 }
 
-drawCanvas.addEventListener('pointerup', finishStroke);
+drawCanvas.addEventListener('pointerup', (e) => {
+  if (tool === 'snip' && snipStart) {
+    const x = Math.min(snipStart.x, e.clientX);
+    const y = Math.min(snipStart.y, e.clientY);
+    const w = Math.abs(e.clientX - snipStart.x);
+    const h = Math.abs(e.clientY - snipStart.y);
+    snipStart = null;
+    finalizeSnipRegion({ x, y, w, h });
+    return;
+  }
+  finishStroke();
+});
 drawCanvas.addEventListener('pointercancel', finishStroke);
 drawCanvas.addEventListener('pointerleave', () => { cursorRing.style.display = 'none'; });
 dock.addEventListener('pointerenter', () => { cursorRing.style.display = 'none'; });
@@ -846,6 +971,7 @@ document.addEventListener('keydown', (e) => {
   }
   const k = e.key.toLowerCase();
   if (e.key === 'Escape') {
+    if (snipActions.style.display !== 'none' || snipStart) { cancelSnip(); return; }
     if (colorPopover.classList.contains('open')) { toggleColorPopover(false); return; }
     window.overlayAPI.close();
     return;
@@ -855,7 +981,7 @@ document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); saveBoard(); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (k === 'v') { setInteractMode(!interactMode); return; }
-  const map = { p: 'pen', h: 'highlight', l: 'line', a: 'arrow', r: 'rect', o: 'circle', t: 'text', e: 'eraser' };
+  const map = { p: 'pen', h: 'highlight', l: 'line', a: 'arrow', r: 'rect', o: 'circle', t: 'text', e: 'eraser', s: 'snip' };
   if (map[k]) { setTool(map[k]); return; }
   if (k === 'g') { setGrid(!showGrid); return; }
   if (e.key === '[') { sizeSlider.value = String(Math.max(1, width - 1)); sizeSlider.dispatchEvent(new Event('input')); }
@@ -887,6 +1013,10 @@ window.overlayAPI.onInit((cfg) => {
   updateHistoryButtons();
   reportInteractiveRects();
   window.focus();
+});
+
+window.overlayAPI.onPrefs && window.overlayAPI.onPrefs((p) => {
+  if (typeof p?.perfMode === 'boolean') document.body.classList.toggle('perf-mode', p.perfMode);
 });
 
 renderRecentColors();

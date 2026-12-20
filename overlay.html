@@ -247,6 +247,24 @@
       opacity: 0; pointer-events: none; transition: opacity 0.2s ease, transform 0.2s ease;
     }
     #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* Region Snip Selection (Image-Only, NO OCR) */
+    #snip-box {
+      position: fixed; z-index: 30; display: none; pointer-events: none;
+      border: 2px solid #38bdf8;
+      box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.48);
+      border-radius: 4px;
+    }
+    #snip-actions {
+      position: fixed; z-index: 35; display: none; align-items: center; gap: 5px;
+      padding: 5px 8px; border-radius: 12px;
+      background: rgba(12, 18, 34, 0.95); border: 1px solid rgba(255, 255, 255, 0.22);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.62);
+    }
+    #snip-actions .pill-btn { height: 28px; padding: 0 10px; font-size: 11px; }
+    body.perf-mode #dock, body.perf-mode #color-popover, body.perf-mode #snip-actions {
+      backdrop-filter: none !important;
+    }
   </style>
 </head>
 <body>
@@ -293,6 +311,7 @@
       <button type="button" class="ibtn" data-tool="circle" title="Ellipse (O)"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="8" ry="6"/></svg></button>
       <button type="button" class="ibtn" data-tool="text" title="Text (T)"><svg viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg></button>
       <button type="button" class="ibtn" data-tool="eraser" title="Eraser (E)"><svg viewBox="0 0 24 24"><path d="M7 20h12M5 15l9-9 5 5-6 6H8z"/></svg></button>
+      <button type="button" class="ibtn" data-tool="snip" title="Region Snip to Shelf (S)"><svg viewBox="0 0 24 24"><path d="M6 2v4M2 6h4M18 2v4M18 6h4M6 22v-4M2 18h4M18 22v-4M18 18h4M6 6h12v12H6z"/></svg></button>
     </div>
 
     <span class="vsep grp"></span>
@@ -378,6 +397,13 @@
     </div>
   </div>
 
+  <div id="snip-box"></div>
+  <div id="snip-actions">
+    <button type="button" id="snip-copy-btn" class="pill-btn">Copy PNG</button>
+    <button type="button" id="snip-shelf-btn" class="pill-btn primary">Save to Shelf</button>
+    <button type="button" id="snip-saveas-btn" class="pill-btn">Save As…</button>
+    <button type="button" id="snip-cancel-btn" class="pill-btn danger">Cancel</button>
+  </div>
   <textarea id="text-box" rows="1" spellcheck="false" placeholder="Text..."></textarea>
   <div id="toast"></div>
 

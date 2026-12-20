@@ -1,212 +1,350 @@
-const input = document.getElementById('calc-input');
-const out = document.getElementById('calc-out');
-const degBtn = document.getElementById('deg-btn');
-const histBtn = document.getElementById('hist-btn');
-const clearHistBtn = document.getElementById('clear-hist-btn');
-const guideBtn = document.getElementById('guide-btn');
-const histPanel = document.getElementById('hist-panel');
-const histTitle = document.getElementById('hist-title');
-const histList = document.getElementById('hist-list');
-const histClearInnerBtn = document.getElementById('hist-clear-inner-btn');
+(() => {
+  'use strict';
 
-const STORAGE_KEY = 'studyflow_quickcalc_history_v5';
-const BASE_W = 500;
-const BASE_H = 204;
-const HIST_EXTRA_H = 228;
+  const api = window.popoutAPI;
+  const Calc = window.StudyFlowCalc;
+  const Units = window.StudyFlowUnits;
+  const GrapherMod = window.StudyFlowGrapher;
 
-let useDeg = true;
-let lastAns = 0;
-let historyOpen = false;
-let lastLineCount = 1;
-let history = [];
-let histIdx = -1;
+  const exprInput = document.getElementById('expr-input');
+  const resVal = document.getElementById('res-val');
+  const resSub = document.getElementById('res-sub');
+  const ansLabel = document.getElementById('ans-label');
+  const angleBtn = document.getElementById('angle-btn');
+  const fmtBtn = document.getElementById('fmt-btn');
+  const fracBtn = document.getElementById('frac-btn');
+  const unitsBtn = document.getElementById('units-btn');
+  const graphBtn = document.getElementById('graph-btn');
+  const historyBtn = document.getElementById('history-btn');
+  const unitsDrawer = document.getElementById('units-drawer');
+  const historyDrawer = document.getElementById('history-drawer');
+  const graphPanel = document.getElementById('graph-panel');
+  const histList = document.getElementById('hist-list');
 
-try {
-  const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-  if (Array.isArray(saved)) history = saved.slice(0, 60);
-} catch {}
+  let angleMode = 'DEG';
+  let numFmt = 'STD';
+  let fracMode = 'DEC';
+  let ans = 0;
+  let vars = {};
+  let history = [];
+  let activePanel = 'none'; // 'none' | 'units' | 'history' | 'graph'
+  let lastResultText = '';
+  let activeUnitCat = Units.UNIT_CATEGORIES[0].id;
+  let grapher = null;
 
-function saveHistory() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(history.slice(0, 60))); } catch {}
-}
-
-function updateWindowSize() {
-  const extraOut = Math.max(0, Math.min(4, lastLineCount - 2)) * 19;
-  const h = BASE_H + extraOut + (historyOpen ? HIST_EXTRA_H : 0);
-  window.popoutAPI.resizeSelf(BASE_W, h);
-}
-
-function setOutput(text, cls = '') {
-  out.className = `out ${cls}`.trim();
-  out.textContent = text;
-}
-
-function renderHistory() {
-  histBtn.textContent = history.length ? `History (${history.length})` : 'History';
-  histBtn.classList.toggle('active', historyOpen);
-  histPanel.classList.toggle('hidden', !historyOpen);
-  histTitle.textContent = `Calculation History (${history.length})`;
-
-  histList.innerHTML = '';
-  if (history.length === 0) {
-    histList.innerHTML = '<div class="hist-empty">No history yet</div>';
-    return;
+  function applyPrefs(prefs) {
+    if (!prefs) return;
+    if (prefs.theme) document.documentElement.setAttribute('data-theme', prefs.theme);
+    if (typeof prefs.perfMode === 'boolean') document.body.classList.toggle('perf-mode', prefs.perfMode);
+    if (grapher) grapher.render();
   }
 
-  history.forEach((entry) => {
-    const row = document.createElement('div');
-    row.className = 'hist-row';
-    const left = document.createElement('div');
-    left.className = 'hist-left';
-    const ex = document.createElement('div');
-    ex.className = 'hist-expr';
-    ex.textContent = entry.expr;
-    const res = document.createElement('div');
-    res.className = 'hist-res';
-    res.textContent = entry.primary;
-    left.append(ex, res);
+  function setPanel(next) {
+    activePanel = activePanel === next ? 'none' : next;
+    unitsDrawer.classList.toggle('hidden', activePanel !== 'units');
+    historyDrawer.classList.toggle('hidden', activePanel !== 'history');
+    graphPanel.classList.toggle('hidden', activePanel !== 'graph');
+    unitsBtn.classList.toggle('active', activePanel === 'units');
+    graphBtn.classList.toggle('active', activePanel === 'graph');
+    historyBtn.classList.toggle('active', activePanel === 'history');
 
-    const copyBtn = document.createElement('button');
-    copyBtn.type = 'button';
-    copyBtn.className = 'btn';
-    copyBtn.textContent = 'Copy';
-    copyBtn.addEventListener('click', async (e) => {
-      e.stopPropagation();
-      await window.popoutAPI.copyText(entry.full || entry.primary);
-      copyBtn.textContent = 'Copied';
-      setTimeout(() => { copyBtn.textContent = 'Copy'; }, 900);
-    });
-
-    row.addEventListener('click', () => {
-      input.value = entry.expr;
-      setOutput(entry.full || entry.primary);
-      lastLineCount = (entry.full || entry.primary).split('\n').length;
-      updateWindowSize();
-      input.focus();
-    });
-
-    row.append(left, copyBtn);
-    histList.appendChild(row);
-  });
-}
-
-function clearAllHistory() {
-  history = [];
-  histIdx = -1;
-  lastAns = 0;
-  saveHistory();
-  input.value = '';
-  setOutput('= 0', 'muted');
-  lastLineCount = 1;
-  renderHistory();
-  updateWindowSize();
-  input.focus();
-}
-
-function solve() {
-  const raw = input.value.trim();
-  if (!raw) return;
-  try {
-    const res = window.StudyFlowCalc.solveSmartInput(raw, { deg: useDeg, ans: lastAns });
-    if (typeof res.numeric === 'number' && Number.isFinite(res.numeric)) lastAns = res.numeric;
-    const full = res.lines.join('\n');
-    setOutput(full);
-    lastLineCount = res.lines.length;
-    updateWindowSize();
-
-    if (!history.length || history[0].expr !== raw || history[0].full !== full) {
-      history.unshift({ expr: raw, primary: res.primary, full, ts: Date.now() });
-      history = history.slice(0, 60);
-      saveHistory();
+    if (activePanel === 'graph') {
+      api.resizeSelf(820, 580);
+      ensureGrapher();
+      setTimeout(() => grapher.render(), 40);
+    } else if (activePanel === 'units') {
+      api.resizeSelf(540, 324);
+    } else if (activePanel === 'history') {
+      api.resizeSelf(540, 370);
+      renderHistory();
+    } else {
+      api.resizeSelf(520, 224);
     }
-    histIdx = -1;
-    renderHistory();
-  } catch (err) {
-    setOutput(`Error: ${err.message}`, 'err');
-    lastLineCount = 1;
-    updateWindowSize();
   }
-}
 
-document.getElementById('calc-form').addEventListener('submit', (e) => {
-  e.preventDefault();
-  solve();
-});
-
-input.addEventListener('keydown', (e) => {
-  if (e.key === 'ArrowUp' && history.length) {
-    e.preventDefault();
-    histIdx = Math.min(history.length - 1, histIdx + 1);
-    input.value = history[histIdx].expr;
-  } else if (e.key === 'ArrowDown') {
-    e.preventDefault();
-    histIdx = Math.max(-1, histIdx - 1);
-    input.value = histIdx >= 0 ? history[histIdx].expr : '';
+  function savePersist() {
+    if (!api.calcSavePersist) return;
+    api.calcSavePersist({
+      graphCurves: grapher ? grapher.exportCurves() : [],
+      vars,
+      angleMode,
+      numFmt,
+      fracMode,
+    });
   }
-});
 
-document.querySelectorAll('.chip').forEach((chip) => {
-  chip.addEventListener('click', () => {
-    const ins = chip.dataset.ins;
-    const s = input.selectionStart ?? input.value.length;
-    const e = input.selectionEnd ?? s;
-    input.setRangeText(ins, s, e, 'end');
-    if (chip.dataset.caret) {
-      const p = s + Number(chip.dataset.caret);
-      input.setSelectionRange(p, p);
+  function evaluateNow(pushHistory = false) {
+    const raw = exprInput.value.trim();
+    if (!raw) {
+      resVal.textContent = 'Ready';
+      resVal.classList.remove('err');
+      resSub.textContent = 'Try: 1/x+x=5 => x^2+1/x^2 • factor(360) • 25 C to K';
+      lastResultText = '';
+      return;
     }
-    input.focus();
-  });
-});
+    const r = Calc.evaluate(raw, { angleMode, numFmt, fracMode, ans, vars });
+    if (!r.ok) {
+      resVal.textContent = r.error || 'Error';
+      resVal.classList.add('err');
+      resSub.textContent = 'Press F1 for complete syntax guide';
+      lastResultText = '';
+      return;
+    }
+    resVal.classList.remove('err');
+    resVal.textContent = r.display;
+    resSub.textContent = r.sub || '';
+    lastResultText = r.display;
 
-degBtn.addEventListener('click', () => {
-  useDeg = !useDeg;
-  degBtn.textContent = useDeg ? 'DEG' : 'RAD';
-  input.focus();
-});
-
-histBtn.addEventListener('click', () => {
-  historyOpen = !historyOpen;
-  renderHistory();
-  updateWindowSize();
-});
-
-clearHistBtn.addEventListener('click', clearAllHistory);
-histClearInnerBtn.addEventListener('click', clearAllHistory);
-guideBtn.addEventListener('click', () => {
-  window.popoutAPI.openCalcGuide().catch(() => {});
-});
-
-document.getElementById('copy-btn').addEventListener('click', async () => {
-  const txt = out.classList.contains('muted') ? '' : out.textContent;
-  if (!txt) return;
-  await window.popoutAPI.copyText(txt);
-  const b = document.getElementById('copy-btn');
-  b.textContent = 'Copied';
-  setTimeout(() => { b.textContent = 'Copy'; }, 1000);
-});
-
-document.getElementById('close-btn').addEventListener('click', () => window.popoutAPI.closeSelf());
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') window.popoutAPI.closeSelf();
-  else if (e.key === 'F1') {
-    e.preventDefault();
-    window.popoutAPI.openCalcGuide().catch(() => {});
+    if (typeof r.value === 'number' && Number.isFinite(r.value)) {
+      ans = r.value;
+      ansLabel.textContent = `Ans = ${Calc.formatNumber(ans, { numFmt, fracMode })}`;
+    }
+    if (r.assigned) savePersist();
+    if (pushHistory && raw) {
+      history.unshift({ expr: raw, res: r.display });
+      if (history.length > 60) history.pop();
+      if (activePanel === 'history') renderHistory();
+    }
   }
-});
 
-window.popoutAPI.onCalcTryExample((expr) => {
-  if (!expr) return;
-  input.value = expr;
-  solve();
-  input.focus();
-});
+  function renderHistory() {
+    histList.innerHTML = '';
+    if (!history.length) {
+      const li = document.createElement('li');
+      li.className = 'hist-item';
+      li.textContent = 'No calculations yet.';
+      histList.appendChild(li);
+      return;
+    }
+    history.forEach((h) => {
+      const li = document.createElement('li');
+      li.className = 'hist-item';
+      const e = document.createElement('span'); e.className = 'hist-expr'; e.textContent = h.expr;
+      const r = document.createElement('span'); r.className = 'hist-res'; r.textContent = `= ${h.res}`;
+      li.append(e, r);
+      li.addEventListener('click', () => {
+        exprInput.value = h.expr;
+        evaluateNow(false);
+        exprInput.focus();
+      });
+      histList.appendChild(li);
+    });
+  }
 
-window.popoutAPI.onInitData(() => {});
-window.popoutAPI.focusInput(() => {
-  input.focus();
-  input.select();
-});
+  // --- Units Converter Drawer ---
+  const unitCatsEl = document.getElementById('unit-cats');
+  const unitFromSel = document.getElementById('unit-from');
+  const unitToSel = document.getElementById('unit-to');
+  const unitValInp = document.getElementById('unit-val');
+  const unitOutEl = document.getElementById('unit-out');
 
-renderHistory();
-input.focus();
+  function computeUnitDrawer() {
+    try {
+      const r = Units.convert(Number(unitValInp.value || 0), unitFromSel.value, unitToSel.value);
+      unitOutEl.textContent = r.formatted;
+    } catch (err) {
+      unitOutEl.textContent = err.message;
+    }
+  }
+  function renderUnitSelectors() {
+    const cat = Units.UNIT_CATEGORIES.find((c) => c.id === activeUnitCat) || Units.UNIT_CATEGORIES[0];
+    unitFromSel.innerHTML = '';
+    unitToSel.innerHTML = '';
+    cat.units.forEach((u, idx) => {
+      const o1 = document.createElement('option'); o1.value = u; o1.textContent = u;
+      const o2 = document.createElement('option'); o2.value = u; o2.textContent = u;
+      if (idx === 1) o2.selected = true;
+      unitFromSel.appendChild(o1); unitToSel.appendChild(o2);
+    });
+    if (window.StudyFlowGlassSelect) {
+      window.StudyFlowGlassSelect.enhance(unitFromSel);
+      window.StudyFlowGlassSelect.enhance(unitToSel);
+    }
+    computeUnitDrawer();
+  }
+  function renderUnitCats() {
+    unitCatsEl.innerHTML = '';
+    Units.UNIT_CATEGORIES.forEach((c) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `pill${c.id === activeUnitCat ? ' active' : ''}`;
+      btn.textContent = c.label;
+      btn.addEventListener('click', () => { activeUnitCat = c.id; renderUnitCats(); renderUnitSelectors(); });
+      unitCatsEl.appendChild(btn);
+    });
+  }
+  unitValInp.addEventListener('input', computeUnitDrawer);
+  unitFromSel.addEventListener('change', computeUnitDrawer);
+  unitToSel.addEventListener('change', computeUnitDrawer);
+  document.getElementById('units-copy-btn').addEventListener('click', () => api.copyText(unitOutEl.textContent));
+
+  // --- Pro Grapher Integration ---
+  const graphExprInp = document.getElementById('graph-expr');
+  const curvePillsEl = document.getElementById('curve-pills');
+  const coordsEl = document.getElementById('graph-coords');
+  const snapEl = document.getElementById('graph-snap');
+
+  function renderCurvePills() {
+    if (!grapher) return;
+    curvePillsEl.innerHTML = '';
+    grapher.getCurves().forEach((c) => {
+      const pill = document.createElement('span');
+      pill.className = `curve-pill${c.visible ? '' : ' off'}`;
+      const dot = document.createElement('span');
+      dot.className = 'curve-dot';
+      dot.style.background = c.color;
+      dot.title = 'Toggle visibility';
+      dot.addEventListener('click', () => { grapher.toggleCurve(c.id); renderCurvePills(); });
+      const txt = document.createElement('span'); txt.textContent = c.expr;
+      const x = document.createElement('span'); x.className = 'curve-x'; x.textContent = '✕';
+      x.addEventListener('click', () => { grapher.removeCurve(c.id); renderCurvePills(); });
+      pill.append(dot, txt, x);
+      curvePillsEl.appendChild(pill);
+    });
+  }
+
+  function ensureGrapher() {
+    if (grapher) return grapher;
+    grapher = GrapherMod.createGrapher(document.getElementById('graph-canvas'), {
+      getAngleMode: () => angleMode,
+      onHover: (x, y) => { coordsEl.textContent = `(${x.toFixed(2)}, ${y.toFixed(2)})`; },
+      onSnapSelect: (sp) => { snapEl.textContent = `${sp.kind}: (${sp.x.toFixed(3)}, ${sp.y.toFixed(3)})`; },
+      onCurvesChange: () => { savePersist(); },
+    });
+    return grapher;
+  }
+
+  function addGraphExpr(raw) {
+    ensureGrapher();
+    const res = grapher.addCurve(raw);
+    if (!res.ok) {
+      snapEl.textContent = `Graph error: ${res.error}`;
+      return false;
+    }
+    renderCurvePills();
+    return true;
+  }
+
+  document.getElementById('graph-add-btn').addEventListener('click', () => {
+    if (addGraphExpr(graphExprInp.value.trim())) graphExprInp.value = '';
+  });
+  graphExprInp.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && addGraphExpr(graphExprInp.value.trim())) graphExprInp.value = '';
+  });
+  document.getElementById('graph-clear-btn').addEventListener('click', () => {
+    if (grapher) { grapher.clearCurves(); renderCurvePills(); }
+  });
+
+  let d1On = false, d2On = false, intOn = false, piOn = false;
+  document.getElementById('g-d1').addEventListener('click', (e) => { d1On = !d1On; e.target.classList.toggle('active', d1On); ensureGrapher().setShowDeriv(d1On); });
+  document.getElementById('g-d2').addEventListener('click', (e) => { d2On = !d2On; e.target.classList.toggle('active', d2On); ensureGrapher().setShowDeriv2(d2On); });
+  document.getElementById('g-int').addEventListener('click', (e) => { intOn = !intOn; e.target.classList.toggle('active', intOn); ensureGrapher().setShowIntegral(intOn, -2, 2); });
+  document.getElementById('g-pi').addEventListener('click', (e) => { piOn = !piOn; e.target.classList.toggle('active', piOn); ensureGrapher().setPiAxis(piOn); });
+  document.getElementById('g-fit').addEventListener('click', () => ensureGrapher().autoFitY());
+  document.getElementById('g-reset').addEventListener('click', () => ensureGrapher().resetView());
+  document.getElementById('g-copy-png').addEventListener('click', async () => {
+    ensureGrapher();
+    const url = grapher.toPngDataUrl();
+    const res = api.copyPngDataUrl ? await api.copyPngDataUrl(url) : { ok: false };
+    snapEl.textContent = res?.ok ? 'Graph PNG copied to clipboard!' : 'Copy PNG failed';
+  });
+  document.getElementById('g-save-shelf').addEventListener('click', async () => {
+    ensureGrapher();
+    const res = await api.saveImageToShelf({ dataUrl: grapher.toPngDataUrl(), name: 'Graph' });
+    snapEl.textContent = res?.ok ? `Saved to "${res.shelfName}"!` : 'Save failed';
+  });
+
+  // Toolbar Wires
+  angleBtn.addEventListener('click', () => {
+    angleMode = angleMode === 'DEG' ? 'RAD' : 'DEG';
+    angleBtn.textContent = angleMode;
+    savePersist();
+    evaluateNow(false);
+    if (grapher) grapher.render();
+  });
+  fmtBtn.addEventListener('click', () => {
+    numFmt = numFmt === 'STD' ? 'SCI' : numFmt === 'SCI' ? 'ENG' : 'STD';
+    fmtBtn.textContent = numFmt;
+    savePersist();
+    evaluateNow(false);
+  });
+  fracBtn.addEventListener('click', () => {
+    fracMode = fracMode === 'DEC' ? 'FRAC' : 'DEC';
+    fracBtn.textContent = fracMode;
+    savePersist();
+    evaluateNow(false);
+  });
+  unitsBtn.addEventListener('click', () => setPanel('units'));
+  graphBtn.addEventListener('click', () => setPanel('graph'));
+  historyBtn.addEventListener('click', () => setPanel('history'));
+  document.getElementById('guide-btn').addEventListener('click', () => api.openCalcGuide());
+  document.getElementById('close-btn').addEventListener('click', () => api.closeSelf());
+  document.getElementById('clear-hist-btn').addEventListener('click', () => { history = []; renderHistory(); });
+  document.getElementById('solve-btn').addEventListener('click', () => evaluateNow(true));
+  document.getElementById('copy-btn').addEventListener('click', async () => {
+    if (lastResultText) { await api.copyText(lastResultText); resSub.textContent = 'Copied to clipboard!'; }
+  });
+  document.getElementById('plot-current-btn').addEventListener('click', () => {
+    const raw = exprInput.value.trim();
+    if (!raw) return;
+    if (activePanel !== 'graph') setPanel('graph');
+    if (addGraphExpr(raw)) graphExprInp.value = '';
+  });
+
+  exprInput.addEventListener('input', () => evaluateNow(false));
+  exprInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      evaluateNow(true);
+      if (e.shiftKey && lastResultText) api.copyText(lastResultText);
+    }
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'F1') { e.preventDefault(); api.openCalcGuide(); }
+    else if (e.key === 'Escape') {
+      if (activePanel !== 'none') setPanel('none');
+      else api.closeSelf();
+    }
+  });
+
+  // External Bridges (from Guide Try-> or Spotlight)
+  api.onCalcTryExample((payload) => {
+    const expr = typeof payload === 'string' ? payload : String(payload?.expr || '');
+    const mode = typeof payload === 'object' ? payload?.mode : '';
+    if (mode === 'graph') {
+      if (activePanel !== 'graph') setPanel('graph');
+      addGraphExpr(expr);
+    } else {
+      exprInput.value = expr;
+      evaluateNow(true);
+      exprInput.focus();
+    }
+  });
+  api.onThemeSync((theme) => {
+    document.documentElement.setAttribute('data-theme', theme || 'obsidian');
+    if (grapher) grapher.render();
+  });
+  api.onPrefsSync((prefs) => applyPrefs(prefs));
+  api.focusInput(() => setTimeout(() => exprInput.focus(), 40));
+
+  async function init() {
+    renderUnitCats();
+    renderUnitSelectors();
+    if (api.getPopoutState) applyPrefs(await api.getPopoutState());
+    if (api.calcLoadPersist) {
+      const p = await api.calcLoadPersist();
+      if (p) {
+        angleMode = p.angleMode || 'DEG'; angleBtn.textContent = angleMode;
+        numFmt = p.numFmt || 'STD'; fmtBtn.textContent = numFmt;
+        fracMode = p.fracMode || 'DEC'; fracBtn.textContent = fracMode;
+        if (p.vars) vars = p.vars;
+        if (Array.isArray(p.graphCurves) && p.graphCurves.length > 0) {
+          ensureGrapher().loadCurves(p.graphCurves);
+          renderCurvePills();
+        }
+      }
+    }
+    exprInput.focus();
+  }
+  init();
+})();

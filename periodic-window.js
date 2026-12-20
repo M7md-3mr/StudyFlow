@@ -238,4 +238,32 @@ window.popoutAPI.focusInput(() => {
   search.select();
 });
 
+if (window.popoutAPI.onThemeSync) {
+  window.popoutAPI.onThemeSync((th) => document.documentElement.setAttribute('data-theme', th || 'obsidian'));
+}
+if (window.popoutAPI.onPrefsSync) {
+  window.popoutAPI.onPrefsSync((p) => {
+    if (p?.theme) document.documentElement.setAttribute('data-theme', p.theme);
+    if (typeof p?.perfMode === 'boolean') document.body.classList.toggle('perf-mode', p.perfMode);
+  });
+}
+if (window.popoutAPI.onPeriodicSelectElement) {
+  window.popoutAPI.onPeriodicSelectElement((symOrZ) => {
+    const q = String(symOrZ || '').trim().toLowerCase();
+    const el = window.StudyFlowSTEM.ELEMENTS.find(
+      (e) => e.sym.toLowerCase() === q || String(e.z) === q || e.name.toLowerCase() === q
+    );
+    if (el) {
+      pinnedZ = el.z;
+      showElement(el);
+    }
+  });
+}
+if (window.popoutAPI.getPopoutState) {
+  window.popoutAPI.getPopoutState().then((p) => {
+    if (p?.theme) document.documentElement.setAttribute('data-theme', p.theme);
+    if (typeof p?.perfMode === 'boolean') document.body.classList.toggle('perf-mode', p.perfMode);
+  }).catch(() => {});
+}
+
 buildGrid();

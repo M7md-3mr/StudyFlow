@@ -108,7 +108,7 @@ exports.default = async function afterPack(context) {
     return;
   }
 
-  const ver = context.packager.appInfo.version || '5.4.0';
+  const ver = context.packager.appInfo.version || '1.0.0';
   const winVer = `${ver.split('-')[0]}.0`;
 
   console.log(`[embed-icon] Embedding StudyFlow icon & metadata into ${path.basename(exePath)}...`);

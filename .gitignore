@@ -3,13 +3,19 @@ node_modules/
 
 # Build artifacts & caches
 dist/
+release/
+out/
 .eb-cache/
 
-# Local user data & captures
+# Local user data, backups & temp files
 StudyFlow-Data/
+*.bak
+*.bak.*
+*.tmp
+*.log
+.env*
 
 # OS & editor files
 .DS_Store
 Thumbs.db
-*.log
 .vscode/

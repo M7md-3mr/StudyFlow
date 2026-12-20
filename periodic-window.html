@@ -261,6 +261,42 @@
     .leg-btn:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
     .leg-btn.active { background: rgba(56, 189, 248, 0.2); border-color: rgba(56, 189, 248, 0.55); color: #fff; }
     .leg-dot { width: 6.5px; height: 6.5px; border-radius: 2px; flex-shrink: 0; }
+    html[data-theme="prism"] .pt-shell {
+      background:
+        radial-gradient(280px 120px at 14% 0%, rgba(167, 139, 250, 0.18), transparent 72%),
+        linear-gradient(158deg, rgba(24, 16, 46, 0.97), rgba(13, 9, 28, 0.98));
+      border-color: rgba(196, 181, 253, 0.24);
+    }
+    html[data-theme="emerald"] .pt-shell {
+      background:
+        radial-gradient(280px 120px at 14% 0%, rgba(52, 211, 153, 0.18), transparent 72%),
+        linear-gradient(158deg, rgba(8, 28, 25, 0.97), rgba(5, 17, 16, 0.98));
+      border-color: rgba(110, 231, 183, 0.24);
+    }
+    html[data-theme="mist"] body { color: #0f172a; }
+    html[data-theme="mist"] .pt-shell {
+      background: linear-gradient(160deg, rgba(248, 250, 252, 0.98), rgba(226, 232, 240, 0.98));
+      border-color: rgba(15, 23, 42, 0.16);
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18);
+    }
+    html[data-theme="mist"] .pt-title,
+    html[data-theme="mist"] .el-name,
+    html[data-theme="mist"] .prop-box strong,
+    html[data-theme="mist"] .pt-cell { color: #0f172a; }
+    html[data-theme="mist"] .pt-cell .z,
+    html[data-theme="mist"] .el-loc,
+    html[data-theme="mist"] .prop-box span,
+    html[data-theme="mist"] .leg-btn,
+    html[data-theme="mist"] .mode-btn { color: #475569; }
+    html[data-theme="mist"] .inspector-card,
+    html[data-theme="mist"] .prop-box { background: rgba(255, 255, 255, 0.72); border-color: rgba(15, 23, 42, 0.12); }
+    html[data-theme="mist"] .pt-search { background: #fff; color: #0f172a; border-color: rgba(15, 23, 42, 0.16); }
+    html[data-theme="mist"] .uses-text { color: #334155; }
+    html[data-theme="mist"] .cfg-pill { color: #0369a1; }
+    html[data-theme="mist"] .el-hero-row,
+    html[data-theme="mist"] .el-hero-mass { color: #0f172a; }
+    body.perf-mode .pt-shell { box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3); }
+    :focus-visible { outline: 2px solid #38bdf8; outline-offset: 1px; }
   </style>
 </head>
 <body>

@@ -7,11 +7,11 @@ if ($SelfPid -eq 0 -and $env:STUDYFLOW_SELF_PID) {
 }
 
 $ErrorActionPreference = 'SilentlyContinue'
-[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-[Console]::InputEncoding = [System.Text.Encoding]::UTF8
+$utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+[Console]::OutputEncoding = $utf8NoBom
+[Console]::InputEncoding = $utf8NoBom
 
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
-$script:drawingLoaded = $false
 
 $csharp = @'
 using System;
@@ -23,12 +23,14 @@ using System.Text;
 public class StudyFlowNative {
   [DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
   [DllImport("user32.dll")] public static extern uint MapVirtualKey(uint uCode, uint uMapType);
-  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+
+  public const uint KEYEVENTF_EXTENDEDKEY = 0x0001;
+  public const uint KEYEVENTF_KEYUP = 0x0002;
 
   public static void SendMediaKey(byte vk) {
     byte scan = (byte)MapVirtualKey(vk, 0);
-    keybd_event(vk, scan, 0x0001, UIntPtr.Zero);
-    keybd_event(vk, scan, 0x0001 | 0x0002, UIntPtr.Zero);
+    keybd_event(vk, scan, KEYEVENTF_EXTENDEDKEY, UIntPtr.Zero);
+    keybd_event(vk, scan, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP, UIntPtr.Zero);
   }
 }
 
@@ -158,7 +160,7 @@ public class StudyFlowAudio {
             if (sessEnum.GetSession(i, out ctl) != 0 || ctl == null) continue;
             if (ctl.IsSystemSoundsSession() == 0) continue;
             int st;
-            ctl.GetState(out st); // 0=Inactive, 1=Active, 2=Expired
+            ctl.GetState(out st);
             if (st == 2) continue;
             uint pid;
             ctl.GetProcessId(out pid);
@@ -182,13 +184,11 @@ public class StudyFlowAudio {
                 Muted = m,
                 Active = (st == 1)
               };
-            } else {
-              if (st == 1) {
-                existing.Active = true;
-                existing.Pid = (int)pid;
-                existing.Volume = (int)Math.Round(lvl * 100f);
-                existing.Muted = m;
-              }
+            } else if (st == 1) {
+              existing.Active = true;
+              existing.Pid = (int)pid;
+              existing.Volume = (int)Math.Round(lvl * 100f);
+              existing.Muted = m;
             }
           }
           foreach (var kv in byProc) snap.Apps.Add(kv.Value);
@@ -296,7 +296,6 @@ public class StudyFlowAudio {
 '@
 
 Add-Type -TypeDefinition $csharp
-try { [StudyFlowNative]::SetProcessDPIAware() | Out-Null } catch {}
 
 $asTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
   $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1'
@@ -317,14 +316,23 @@ try {
 $script:lastMediaJson = ""
 $script:lastAudioJson = ""
 $script:selectedSessionId = ""
-$script:pollMode = "active"
+$script:pollMode = "idle"
+$script:mediaPollingEnabled = $false
 
 function Emit-Json($obj) {
   try {
-    $json = $obj | ConvertTo-Json -Compress -Depth 6
+    $json = $obj | ConvertTo-Json -Compress -Depth 7
     [Console]::Out.WriteLine($json)
     [Console]::Out.Flush()
   } catch {}
+}
+
+function Emit-Ack($reqId, [bool]$ok, $data = $null, [string]$err = "") {
+  if ($null -eq $reqId -or ("" + $reqId) -eq "") { return }
+  $msg = @{ id = $reqId; ok = $ok }
+  if ($ok) { $msg.data = $data }
+  else { $msg.error = $err }
+  Emit-Json $msg
 }
 
 function Get-AllMediaSessions {
@@ -368,12 +376,7 @@ function Emit-MediaState($force = $false) {
       $info = AwaitWinRT ($s.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
       $t = ("" + $info.Title).Trim() -replace "[\r\n]+", " "
       $a = ("" + $info.Artist).Trim() -replace "[\r\n]+", " "
-      $sessionList += @{
-        id = $appId
-        playing = $isPlaying
-        title = $t
-        artist = $a
-      }
+      $sessionList += @{ id = $appId; playing = $isPlaying; title = $t; artist = $a }
     } catch {}
   }
 
@@ -381,17 +384,8 @@ function Emit-MediaState($force = $false) {
   $payload = $null
   if ($null -eq $target) {
     $payload = @{
-      type = "MEDIA"
-      running = $false
-      playing = $false
-      activeSessionId = ""
-      appId = ""
-      title = ""
-      artist = ""
-      display = ""
-      position = 0
-      duration = 0
-      canSeek = $false
+      type = "MEDIA"; running = $false; playing = $false; activeSessionId = ""; appId = ""
+      title = ""; artist = ""; display = ""; position = 0; duration = 0; canSeek = $false
       sessions = $sessionList
     }
   } else {
@@ -404,16 +398,13 @@ function Emit-MediaState($force = $false) {
       $a = ("" + $info.Artist).Trim() -replace "[\r\n]+", " "
       $disp = if ($a -and $t) { "$a - $t" } elseif ($t) { $t } else { $a }
       $tl = $target.GetTimelineProperties()
-      $pos = 0
-      $dur = 0
+      $pos = 0; $dur = 0
       if ($tl) {
         $dur = [math]::Max(0, [math]::Floor($tl.EndTime.TotalSeconds))
         $rawPos = $tl.Position.TotalSeconds
         if ($isPlaying -and $tl.LastUpdatedTime.Year -gt 2000) {
           $elapsed = ([DateTimeOffset]::UtcNow - $tl.LastUpdatedTime).TotalSeconds
-          if ($elapsed -gt 0 -and $elapsed -lt 36000) {
-            $rawPos += $elapsed
-          }
+          if ($elapsed -gt 0 -and $elapsed -lt 36000) { $rawPos += $elapsed }
         }
         $pos = [math]::Max(0, [math]::Floor($rawPos))
         if ($dur -gt 0 -and $pos -gt $dur) { $pos = $dur }
@@ -421,32 +412,14 @@ function Emit-MediaState($force = $false) {
       $canSeek = $false
       try { $canSeek = [bool]$pb.Controls.IsPlaybackPositionEnabled } catch {}
       $payload = @{
-        type = "MEDIA"
-        running = $true
-        playing = $isPlaying
-        activeSessionId = $appId
-        appId = $appId
-        title = $t
-        artist = $a
-        display = $disp
-        position = $pos
-        duration = $dur
-        canSeek = $canSeek
+        type = "MEDIA"; running = $true; playing = $isPlaying; activeSessionId = $appId; appId = $appId
+        title = $t; artist = $a; display = $disp; position = $pos; duration = $dur; canSeek = $canSeek
         sessions = $sessionList
       }
     } catch {
       $payload = @{
-        type = "MEDIA"
-        running = $false
-        playing = $false
-        activeSessionId = ""
-        appId = ""
-        title = ""
-        artist = ""
-        display = ""
-        position = 0
-        duration = 0
-        canSeek = $false
+        type = "MEDIA"; running = $false; playing = $false; activeSessionId = ""; appId = ""
+        title = ""; artist = ""; display = ""; position = 0; duration = 0; canSeek = $false
         sessions = $sessionList
       }
     }
@@ -466,11 +439,8 @@ function Emit-AudioState($force = $false) {
     $apps = @()
     foreach ($a in $snap.Apps) {
       $apps += @{
-        pid = $a.Pid
-        processName = $a.ProcessName
-        volume = $a.Volume
-        muted = $a.Muted
-        active = $a.Active
+        pid = $a.Pid; processName = $a.ProcessName; volume = $a.Volume
+        muted = $a.Muted; active = $a.Active
       }
     }
     $payload = @{
@@ -488,14 +458,13 @@ function Emit-AudioState($force = $false) {
   } catch {}
 }
 
-Emit-MediaState $true
-Emit-AudioState $true
+Emit-Json @{ type = "BRIDGE_READY"; ok = $true }
 
 $tickCount = 0
 $readTask = [Console]::In.ReadLineAsync()
 
 while ($true) {
-  $waitMs = if ($script:pollMode -eq "idle") { 4000 } else { 900 }
+  $waitMs = if ($script:mediaPollingEnabled -and $script:pollMode -eq "active") { 900 } else { 3000 }
   $hasCmd = $readTask.Wait($waitMs)
   if ($hasCmd) {
     $line = $readTask.Result
@@ -504,106 +473,133 @@ while ($true) {
     $trimmed = $line.Trim()
     if ($trimmed -eq "") { continue }
 
-    $cmd = $null
-    try { $cmd = $trimmed | ConvertFrom-Json } catch { continue }
-    $type = "" + $cmd.type
-
-    switch ($type) {
-      "SHUTDOWN" {
-        Emit-Json @{ type = "SHUTDOWN_OK" }
-        break
-      }
-
-      "SET_POLL_MODE" {
-        $nextMode = if (("" + $cmd.mode) -eq "idle") { "idle" } else { "active" }
-        $wasIdle = ($script:pollMode -eq "idle")
-        $script:pollMode = $nextMode
-        if ($nextMode -eq "active" -and $wasIdle) {
-          Emit-MediaState $true
-          Emit-AudioState $true
-        }
-      }
-
-      "GET_AUDIO" {
-        Emit-AudioState $true
-        Emit-MediaState $true
-      }
-
-      "MEDIA_SELECT" {
-        $script:selectedSessionId = "" + $cmd.sessionId
-        Emit-MediaState $true
-      }
-
-      "MEDIA_CMD" {
-        $action = "" + $cmd.action
-        $sessions = Get-AllMediaSessions
-        $target = Resolve-TargetSession $sessions
-        $handled = $false
-        if ($null -ne $target) {
-          try {
-            if ($action -eq "PLAY_PAUSE") {
-              $handled = AwaitWinRT ($target.TryTogglePlayPauseAsync()) ([bool])
-            } elseif ($action -eq "NEXT") {
-              $handled = AwaitWinRT ($target.TrySkipNextAsync()) ([bool])
-            } elseif ($action -eq "PREV") {
-              $handled = AwaitWinRT ($target.TrySkipPreviousAsync()) ([bool])
-            } elseif ($action -eq "SEEK") {
-              $secs = [double]$cmd.seconds
-              $ticks = [int64]([math]::Max(0, $secs) * 10000000)
-              $handled = AwaitWinRT ($target.TryChangePlaybackPositionAsync($ticks)) ([bool])
-            } elseif ($action -eq "SEEK_DELTA") {
-              $tl = $target.GetTimelineProperties()
-              if ($tl) {
-                $curSecs = $tl.Position.TotalSeconds
-                $pb = $target.GetPlaybackInfo()
-                if ($pb.PlaybackStatus -eq 'Playing' -and $tl.LastUpdatedTime.Year -gt 2000) {
-                  $el = ([DateTimeOffset]::UtcNow - $tl.LastUpdatedTime).TotalSeconds
-                  if ($el -gt 0 -and $el -lt 36000) { $curSecs += $el }
-                }
-                $durSecs = $tl.EndTime.TotalSeconds
-                $nextSecs = $curSecs + [double]$cmd.delta
-                if ($nextSecs -lt 0) { $nextSecs = 0 }
-                if ($durSecs -gt 0 -and $nextSecs -gt $durSecs) { $nextSecs = $durSecs }
-                $ticks = [int64]($nextSecs * 10000000)
-                $handled = AwaitWinRT ($target.TryChangePlaybackPositionAsync($ticks)) ([bool])
-              }
-            }
-          } catch { $handled = $false }
-        }
-        if (-not $handled) {
-          if ($action -eq "PLAY_PAUSE") { [StudyFlowNative]::SendMediaKey(0xB3) }
-          elseif ($action -eq "NEXT") { [StudyFlowNative]::SendMediaKey(0xB0) }
-          elseif ($action -eq "PREV") { [StudyFlowNative]::SendMediaKey(0xB1) }
-        }
-        $delayMs = if ($action -eq "SEEK" -or $action -eq "SEEK_DELTA") { 260 } else { 120 }
-        Start-Sleep -Milliseconds $delayMs
-        Emit-MediaState $true
-      }
-
-      "SET_MASTER_VOLUME" {
-        [StudyFlowAudio]::SetMasterVolume([int]$cmd.volume)
-        Emit-AudioState $true
-      }
-
-      "SET_MASTER_MUTE" {
-        [StudyFlowAudio]::SetMasterMute([bool]$cmd.muted)
-        Emit-AudioState $true
-      }
-
-      "SET_APP_VOLUME" {
-        [StudyFlowAudio]::SetAppVolume(("" + $cmd.processName), [int]$cmd.pid, [int]$cmd.volume)
-        Emit-AudioState $true
-      }
-
-      "SET_APP_MUTE" {
-        [StudyFlowAudio]::SetAppMute(("" + $cmd.processName), [int]$cmd.pid, [bool]$cmd.muted)
-        Emit-AudioState $true
-      }
+    $req = $null
+    try { $req = $trimmed | ConvertFrom-Json } catch {
+      Emit-Json @{ id = ""; ok = $false; error = "Malformed JSON" }
+      continue
     }
 
-    if ($type -eq "SHUTDOWN") { break }
+    $reqId = $req.id
+    $cmdName = if ($req.cmd) { "" + $req.cmd } else { "" + $req.type }
+    $p = if ($null -ne $req.payload) { $req.payload } else { $req }
+
+    try {
+      switch ($cmdName) {
+        "PING" {
+          Emit-Ack $reqId $true @{ pong = $true }
+        }
+
+        "SHUTDOWN" {
+          Emit-Ack $reqId $true @{ shutdown = $true }
+          Emit-Json @{ type = "SHUTDOWN_OK" }
+          break
+        }
+
+        "SET_POLL_MODE" {
+          $nextMode = if (("" + $p.mode) -eq "active") { "active" } else { "idle" }
+          if ($null -ne $p.mediaEnabled) {
+            $script:mediaPollingEnabled = [bool]$p.mediaEnabled
+          }
+          $wasActive = ($script:pollMode -eq "active")
+          $script:pollMode = $nextMode
+          if ($script:mediaPollingEnabled -and $nextMode -eq "active" -and -not $wasActive) {
+            Emit-MediaState $true
+            Emit-AudioState $true
+          }
+          Emit-Ack $reqId $true @{ mode = $script:pollMode; mediaEnabled = $script:mediaPollingEnabled }
+        }
+
+        "GET_AUDIO" {
+          Emit-AudioState $true
+          Emit-MediaState $true
+          Emit-Ack $reqId $true @{ refreshed = $true }
+        }
+
+        "MEDIA_SELECT" {
+          $script:selectedSessionId = "" + $p.sessionId
+          Emit-MediaState $true
+          Emit-Ack $reqId $true @{ selected = $script:selectedSessionId }
+        }
+
+        "MEDIA_CMD" {
+          $action = "" + $p.action
+          $sessions = Get-AllMediaSessions
+          $target = Resolve-TargetSession $sessions
+          $handled = $false
+          if ($null -ne $target) {
+            try {
+              if ($action -eq "PLAY_PAUSE") { $handled = AwaitWinRT ($target.TryTogglePlayPauseAsync()) ([bool]) }
+              elseif ($action -eq "NEXT") { $handled = AwaitWinRT ($target.TrySkipNextAsync()) ([bool]) }
+              elseif ($action -eq "PREV") { $handled = AwaitWinRT ($target.TrySkipPreviousAsync()) ([bool]) }
+              elseif ($action -eq "SEEK") {
+                $secs = [double]$p.seconds
+                $ticks = [int64]([math]::Max(0, $secs) * 10000000)
+                $handled = AwaitWinRT ($target.TryChangePlaybackPositionAsync($ticks)) ([bool])
+              } elseif ($action -eq "SEEK_DELTA") {
+                $tl = $target.GetTimelineProperties()
+                if ($tl) {
+                  $curSecs = $tl.Position.TotalSeconds
+                  $pb = $target.GetPlaybackInfo()
+                  if ($pb.PlaybackStatus -eq 'Playing' -and $tl.LastUpdatedTime.Year -gt 2000) {
+                    $el = ([DateTimeOffset]::UtcNow - $tl.LastUpdatedTime).TotalSeconds
+                    if ($el -gt 0 -and $el -lt 36000) { $curSecs += $el }
+                  }
+                  $durSecs = $tl.EndTime.TotalSeconds
+                  $nextSecs = $curSecs + [double]$p.delta
+                  if ($nextSecs -lt 0) { $nextSecs = 0 }
+                  if ($durSecs -gt 0 -and $nextSecs -gt $durSecs) { $nextSecs = $durSecs }
+                  $ticks = [int64]($nextSecs * 10000000)
+                  $handled = AwaitWinRT ($target.TryChangePlaybackPositionAsync($ticks)) ([bool])
+                }
+              }
+            } catch { $handled = $false }
+          }
+          if (-not $handled) {
+            if ($action -eq "PLAY_PAUSE") { [StudyFlowNative]::SendMediaKey(0xB3) }
+            elseif ($action -eq "NEXT") { [StudyFlowNative]::SendMediaKey(0xB0) }
+            elseif ($action -eq "PREV") { [StudyFlowNative]::SendMediaKey(0xB1) }
+          }
+          $delayMs = if ($action -eq "SEEK" -or $action -eq "SEEK_DELTA") { 240 } else { 110 }
+          Start-Sleep -Milliseconds $delayMs
+          Emit-MediaState $true
+          Emit-Ack $reqId $true @{ handled = $handled }
+        }
+
+        "SET_MASTER_VOLUME" {
+          [StudyFlowAudio]::SetMasterVolume([int]$p.volume)
+          Emit-AudioState $true
+          Emit-Ack $reqId $true @{ volume = [int]$p.volume }
+        }
+
+        "SET_MASTER_MUTE" {
+          [StudyFlowAudio]::SetMasterMute([bool]$p.muted)
+          Emit-AudioState $true
+          Emit-Ack $reqId $true @{ muted = [bool]$p.muted }
+        }
+
+        "SET_APP_VOLUME" {
+          [StudyFlowAudio]::SetAppVolume(("" + $p.processName), [int]$p.pid, [int]$p.volume)
+          Emit-AudioState $true
+          Emit-Ack $reqId $true @{ ok = $true }
+        }
+
+        "SET_APP_MUTE" {
+          [StudyFlowAudio]::SetAppMute(("" + $p.processName), [int]$p.pid, [bool]$p.muted)
+          Emit-AudioState $true
+          Emit-Ack $reqId $true @{ ok = $true }
+        }
+
+        default {
+          Emit-Ack $reqId $false $null "Unknown command: $cmdName"
+        }
+      }
+    } catch {
+      Emit-Ack $reqId $false $null ("" + $_.Exception.Message)
+    }
+
+    if ($cmdName -eq "SHUTDOWN") { break }
   } else {
-    if ($script:pollMode -eq "active") {
+    if ($script:mediaPollingEnabled -and $script:pollMode -eq "active") {
       $tickCount++
       Emit-MediaState $false
       if ($tickCount % 3 -eq 0) {

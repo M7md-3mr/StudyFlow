@@ -3223,6 +3223,10 @@ html[data-theme="mist"] .flip-card {
   transition: transform 0.2s var(--spring-ease), background 0.16s ease, border-color 0.16s ease;
 }
 
+.tool-tile-wide {
+  grid-column: 1 / -1;
+}
+
 .tool-tile-head {
   display: flex;
   align-items: center;
@@ -4248,4 +4252,214 @@ html[data-theme="mist"] .glass-select-menu {
 }
 .glass-select-opt.selected .glass-select-check {
   opacity: 1;
+}
+
+
+/* =========================================================
+   StudyFlow v1.0.0 — Analytics, Markdown Preview,
+   Hotkey Conflict Diagnostics & Battery-Saver .perf-mode
+   ========================================================= */
+.focus-autocycle-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  color: var(--text-muted);
+  margin: -2px 0 4px;
+  align-self: flex-start;
+}
+.compact-subj-sel {
+  max-width: 112px;
+  height: 28px;
+  font-size: 10.5px;
+  padding: 0 6px;
+}
+
+/* Subject Study Analytics Sub-View */
+.analytics-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 2px;
+}
+.analytics-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.analytics-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.kpi-card {
+  padding: 9px 10px;
+  border-radius: 13px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+.kpi-lbl {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+.kpi-card strong {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--accent);
+}
+.analytics-export-row {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.heatmap-card, .breakdown-card {
+  padding: 10px 12px;
+}
+.an-heatmap {
+  margin-top: 6px;
+  width: 100%;
+  overflow: hidden;
+}
+.an-heatmap-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.hm-cell { transition: opacity 0.12s ease; cursor: pointer; }
+.hm-cell:hover { opacity: 0.78; stroke: var(--accent); stroke-width: 1; }
+.hm-0 { fill: rgba(148, 163, 184, 0.14); }
+.hm-1 { fill: color-mix(in srgb, var(--accent) 30%, transparent); }
+.hm-2 { fill: color-mix(in srgb, var(--accent) 55%, transparent); }
+.hm-3 { fill: color-mix(in srgb, var(--accent) 78%, transparent); }
+.hm-4 { fill: var(--accent); }
+html[data-theme="mist"] .hm-0 { fill: rgba(15, 23, 42, 0.08); }
+
+.an-subjects {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.an-subj-row { display: flex; flex-direction: column; gap: 3px; }
+.an-subj-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--text-main);
+}
+.an-subj-track {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.16);
+  overflow: hidden;
+}
+.an-subj-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--grad-1, #38bdf8), var(--grad-2, #34d399));
+}
+.an-empty {
+  font-size: 11px;
+  color: var(--text-muted);
+  text-align: center;
+  padding: 12px 6px;
+  line-height: 1.45;
+}
+
+/* Quick Notes Sanitized Markdown Preview */
+.scratchpad-preview {
+  flex: 1;
+  min-height: 180px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-main);
+  overflow-y: auto;
+  user-select: text;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.scratchpad-preview .md-h1 { font-size: 16px; font-weight: 800; margin: 4px 0 6px; color: var(--accent); }
+.scratchpad-preview .md-h2 { font-size: 14px; font-weight: 800; margin: 4px 0 5px; }
+.scratchpad-preview .md-h3 { font-size: 12.5px; font-weight: 800; margin: 3px 0 4px; }
+.scratchpad-preview .md-p { margin: 2px 0; }
+.scratchpad-preview .md-li { padding-left: 8px; margin: 2px 0; }
+.scratchpad-preview .md-gap { height: 6px; }
+.scratchpad-preview .md-check {
+  display: flex; align-items: center; gap: 7px; margin: 3px 0; cursor: pointer;
+}
+.scratchpad-preview .md-done { text-decoration: line-through; opacity: 0.6; }
+.scratchpad-preview .md-code {
+  padding: 1px 5px; border-radius: 5px;
+  background: rgba(148, 163, 184, 0.2);
+  font-family: 'Cascadia Mono', Consolas, monospace; font-size: 11px;
+}
+.scratchpad-preview .md-pre {
+  margin: 5px 0; padding: 8px 10px; border-radius: 9px;
+  background: rgba(2, 6, 23, 0.6); color: #e2e8f0;
+  font-family: 'Cascadia Mono', Consolas, monospace; font-size: 11px; overflow-x: auto;
+}
+html[data-theme="mist"] .scratchpad-preview .md-pre {
+  background: rgba(15, 23, 42, 0.08); color: #0f172a;
+}
+
+/* Hotkey Conflict Amber Indicator & Bridge Status Pill */
+.hotkey-recorder.conflict {
+  border-color: #f59e0b !important;
+  color: #f59e0b !important;
+  background: rgba(245, 158, 11, 0.14) !important;
+}
+.bridge-pill {
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.bridge-pill.ok { color: #10b981; }
+.bridge-pill.warn { color: #f59e0b; }
+
+.tiny-pill-toggle.danger-pill {
+  border-color: rgba(244, 63, 94, 0.45);
+  color: #fda4af;
+}
+html[data-theme="mist"] .tiny-pill-toggle.danger-pill { color: #be123c; }
+.status-pill.warn {
+  background: rgba(245, 158, 11, 0.2);
+  color: #f59e0b;
+  border: 1px solid rgba(245, 158, 11, 0.45);
+}
+
+/* Clear Focus Rings for Accessibility */
+:focus-visible {
+  outline: 2px solid var(--accent, #38bdf8);
+  outline-offset: 2px;
+}
+
+/* Performance / Battery Saver Mode (.perf-mode) */
+body.perf-mode .glass-surface,
+body.perf-mode .glass-card,
+body.perf-mode .glass-dialog,
+body.perf-mode .compact-pill,
+body.perf-mode .glass-toast {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+body.perf-mode .liquid-ambient,
+body.perf-mode .orb {
+  display: none !important;
+  animation: none !important;
+}
+body.perf-mode .app-shell {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.38) !important;
+}
+html[data-theme="mist"] body.perf-mode .app-shell {
+  background: rgba(248, 250, 252, 0.98) !important;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.16) !important;
 }

@@ -1,178 +1,335 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="obsidian">
 <head>
   <meta charset="UTF-8" />
   <meta
     http-equiv="Content-Security-Policy"
     content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:;"
   />
-  <title>StudyFlow — Quick Calc</title>
+  <title>StudyFlow — STEM Calculator &amp; Grapher</title>
   <style>
+    :root {
+      --bg-shell: linear-gradient(160deg, rgba(16, 22, 40, 0.96), rgba(9, 13, 25, 0.98));
+      --border-shell: rgba(255, 255, 255, 0.17);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --surface: rgba(255, 255, 255, 0.055);
+      --surface-hover: rgba(255, 255, 255, 0.12);
+      --input-bg: rgba(5, 9, 20, 0.78);
+      --accent: #38bdf8;
+      --ok: #34d399;
+      --err: #fb7185;
+      --shadow: 0 14px 36px rgba(0, 0, 0, 0.58);
+    }
+    html[data-theme="prism"] {
+      --bg-shell: linear-gradient(155deg, rgba(24, 16, 46, 0.96), rgba(13, 9, 28, 0.98));
+      --border-shell: rgba(196, 181, 253, 0.22);
+      --accent: #a78bfa;
+    }
+    html[data-theme="emerald"] {
+      --bg-shell: linear-gradient(155deg, rgba(8, 28, 25, 0.96), rgba(5, 17, 16, 0.98));
+      --border-shell: rgba(110, 231, 183, 0.22);
+      --accent: #34d399;
+    }
+    html[data-theme="mist"] {
+      color-scheme: light;
+      --bg-shell: linear-gradient(160deg, rgba(248, 250, 252, 0.97), rgba(226, 232, 240, 0.97));
+      --border-shell: rgba(15, 23, 42, 0.15);
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --text-dim: #64748b;
+      --surface: rgba(15, 23, 42, 0.055);
+      --surface-hover: rgba(15, 23, 42, 0.11);
+      --input-bg: rgba(255, 255, 255, 0.9);
+      --accent: #0284c7;
+      --ok: #059669;
+      --err: #e11d48;
+      --shadow: 0 12px 28px rgba(15, 23, 42, 0.18);
+    }
+
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { color-scheme: dark; }
+    select option { background: #0f172a; color: #f8fafc; }
+    html[data-theme="mist"] select option { background: #ffffff; color: #0f172a; }
     html, body {
       width: 100%; height: 100%; overflow: hidden; background: transparent;
       font-family: 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
-      color: #f8fafc; user-select: none;
+      color: var(--text-main); user-select: none;
     }
     .hidden { display: none !important; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
     .shell {
-      width: calc(100% - 20px);
-      height: calc(100% - 20px);
-      margin: 10px;
-      padding: 10px 12px 11px;
+      width: calc(100% - 16px);
+      height: calc(100% - 16px);
+      margin: 8px;
+      padding: 11px 12px 10px;
       border-radius: 20px;
-      background: linear-gradient(155deg, rgba(17, 24, 42, 0.95), rgba(8, 12, 24, 0.97));
-      border: 1px solid rgba(255, 255, 255, 0.19);
-      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.19);
-      display: flex; flex-direction: column; gap: 7px;
+      background:
+        radial-gradient(260px 120px at 14% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 72%),
+        var(--bg-shell);
+      border: 1px solid var(--border-shell);
+      box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+      display: flex; flex-direction: column; gap: 8px;
       overflow: hidden;
     }
+    body.perf-mode .shell { box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35); background: var(--bg-shell); }
+
+    /* Symmetrical Top Toolbar */
     .head {
       display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      height: 24px; flex-shrink: 0;
     }
-    .brand {
-      display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; height: 24px;
+    .drag-title {
+      display: inline-flex; align-items: center; gap: 6px; flex: 1; min-width: 0; height: 100%;
       -webkit-app-region: drag; cursor: grab;
+      font-size: 12px; font-weight: 800; white-space: nowrap;
     }
-    .badge {
-      padding: 2.5px 9px; border-radius: 999px; font-size: 10px; font-weight: 800; white-space: nowrap;
-      background: rgba(56, 189, 248, 0.18); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.42);
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+    .tb { display: inline-flex; align-items: center; gap: 3px; -webkit-app-region: no-drag; flex-shrink: 0; }
+    .pill {
+      height: 22px; padding: 0 7px; border-radius: 999px; white-space: nowrap;
+      border: 1px solid var(--border-shell); background: var(--surface);
+      color: var(--text-muted); font-size: 9.5px; font-weight: 800; cursor: pointer; font-family: inherit;
+      display: inline-flex; align-items: center; justify-content: center; gap: 3px;
     }
-    .actions { display: flex; gap: 4px; -webkit-app-region: no-drag; flex-shrink: 0; }
-    .btn {
-      height: 23px; padding: 0 8.5px; border-radius: 999px; white-space: nowrap;
-      -webkit-app-region: no-drag;
-      border: 1px solid rgba(255, 255, 255, 0.15); background: rgba(255, 255, 255, 0.07);
-      color: #e2e8f0; font-size: 10.5px; font-weight: 700; cursor: pointer; font-family: inherit;
-      display: inline-flex; align-items: center; gap: 4px;
+    .pill:hover { background: var(--surface-hover); color: var(--text-main); }
+    .pill.active {
+      background: color-mix(in srgb, var(--accent) 22%, transparent);
+      border-color: var(--accent); color: var(--text-main);
     }
-    .btn:hover { background: rgba(255, 255, 255, 0.16); }
-    .btn.active { background: rgba(56, 189, 248, 0.28); border-color: rgba(56, 189, 248, 0.65); color: #fff; }
-    .btn.guide { background: rgba(129, 140, 248, 0.22); border-color: rgba(129, 140, 248, 0.5); color: #e0e7ff; }
-    .btn.guide:hover { background: rgba(129, 140, 248, 0.36); }
-    .btn.danger:hover { background: rgba(244, 63, 94, 0.3); color: #fff; }
+    .pill.sq { width: 22px; padding: 0; }
+    .pill.close:hover { background: rgba(244, 63, 94, 0.32); border-color: rgba(244, 63, 94, 0.55); color: #fff; }
 
-    .form { display: flex; gap: 6px; }
-    .input {
-      flex: 1; height: 36px; padding: 0 12px; border-radius: 11px;
-      border: 1px solid rgba(56, 189, 248, 0.4); background: rgba(5, 9, 20, 0.8); color: #f8fafc;
-      font-family: 'Cascadia Mono', 'Consolas', monospace; font-size: 13.5px; outline: none; user-select: text;
+    /* Expression Input Row */
+    .expr-row { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .expr-input {
+      flex: 1; height: 38px; padding: 0 12px; border-radius: 12px;
+      border: 1px solid var(--border-shell); background: var(--input-bg);
+      color: var(--text-main); font-size: 14px; font-weight: 600;
+      font-family: 'Cascadia Mono', Consolas, monospace;
+      outline: none; user-select: text;
     }
-    .input:focus { border-color: #38bdf8; box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.22); }
-    .go {
-      width: 44px; border-radius: 11px; border: none; cursor: pointer;
-      background: linear-gradient(135deg, #818cf8, #38bdf8); color: #061022; font-size: 17px; font-weight: 900;
+    .expr-input:focus { border-color: var(--accent); }
+    .expr-input::placeholder { color: var(--text-dim); font-size: 12px; }
+    .solve-btn {
+      height: 38px; padding: 0 13px; border-radius: 12px; flex-shrink: 0;
+      border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent);
+      background: color-mix(in srgb, var(--accent) 24%, transparent);
+      color: var(--text-main); font-size: 12px; font-weight: 800; cursor: pointer; font-family: inherit;
     }
-    .go:hover { filter: brightness(1.1); }
+    .solve-btn:hover { background: color-mix(in srgb, var(--accent) 36%, transparent); }
 
-    .chips { display: flex; gap: 4px; flex-wrap: nowrap; overflow: hidden; }
-    .chip {
-      height: 22px; padding: 0 7.5px; border-radius: 7px; flex-shrink: 0;
-      border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(255, 255, 255, 0.05);
-      color: #cbd5e1; font-size: 11px; font-weight: 700; cursor: pointer;
-      font-family: 'Cascadia Mono', 'Consolas', monospace;
-    }
-    .chip:hover { background: rgba(56, 189, 248, 0.2); color: #fff; border-color: rgba(56, 189, 248, 0.45); }
-
-    .out-wrap {
-      min-height: 54px; max-height: 112px; display: flex; align-items: flex-start; gap: 8px;
-      padding: 8px 10px; border-radius: 11px;
-      background: rgba(15, 23, 42, 0.62); border: 1px solid rgba(255, 255, 255, 0.09);
-      overflow-y: auto;
-    }
-    .out {
-      flex: 1; font-family: 'Cascadia Mono', 'Consolas', monospace; font-size: 12.5px; font-weight: 700;
-      color: #34d399; white-space: pre-wrap; line-height: 1.5; user-select: text; word-break: break-word;
-    }
-    .out.muted { color: #64748b; font-weight: 600; }
-    .out.err { color: #fb7185; }
-
-    /* Full Calculation History Drawer */
-    .hist-panel {
-      flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px;
-      padding: 8px 9px; border-radius: 12px;
-      background: rgba(6, 10, 22, 0.68); border: 1px solid rgba(255, 255, 255, 0.11);
-    }
-    .hist-head {
-      display: flex; align-items: center; justify-content: space-between; gap: 6px;
-    }
-    .hist-title { font-size: 11px; font-weight: 800; color: #cbd5e1; }
-    .hist-list {
-      flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px;
-    }
-    .hist-row {
+    /* Result Strip */
+    .result-box {
+      padding: 8px 11px; border-radius: 12px; flex-shrink: 0;
+      background: var(--surface); border: 1px solid var(--border-shell);
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      padding: 6px 8px; border-radius: 9px; cursor: pointer;
-      background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.08);
+      min-height: 44px;
     }
-    .hist-row:hover { background: rgba(56, 189, 248, 0.16); border-color: rgba(56, 189, 248, 0.4); }
-    .hist-left { min-width: 0; flex: 1; }
-    .hist-expr {
-      font-family: 'Cascadia Mono', Consolas, monospace; font-size: 11px; color: #94a3b8;
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    .res-left { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    .res-val {
+      font-size: 15px; font-weight: 800; font-family: 'Cascadia Mono', Consolas, monospace;
+      color: var(--ok); user-select: text; word-break: break-word; line-height: 1.25;
     }
-    .hist-res {
-      font-family: 'Cascadia Mono', Consolas, monospace; font-size: 12px; font-weight: 700; color: #34d399;
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px;
-    }
-    .hist-empty { text-align: center; padding: 24px 8px; font-size: 11.5px; color: #64748b; }
+    .res-val.err { color: var(--err); font-size: 12px; }
+    .res-sub { font-size: 9.5px; color: var(--text-muted); font-family: 'Cascadia Mono', Consolas, monospace; }
+    .res-acts { display: inline-flex; gap: 4px; flex-shrink: 0; }
 
-    ::-webkit-scrollbar { width: 5px; }
+    /* Drawers: Units / History */
+    .drawer {
+      padding: 8px 9px; border-radius: 12px;
+      background: var(--surface); border: 1px solid var(--border-shell);
+      display: flex; flex-direction: column; gap: 6px; flex: 1; min-height: 0; overflow: hidden;
+    }
+    .drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-shrink: 0; }
+    .drawer-title { font-size: 10.5px; font-weight: 800; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.4px; }
+
+    .unit-grid {
+      display: grid; grid-template-columns: 1fr auto 1fr auto; gap: 5px; align-items: center;
+    }
+    .unit-grid input, .unit-grid select {
+      height: 28px; padding: 0 8px; border-radius: 8px;
+      border: 1px solid var(--border-shell); background: var(--input-bg);
+      color: var(--text-main); font-size: 11px; font-family: inherit; outline: none; user-select: text;
+    }
+    .unit-cats { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 2px; flex-shrink: 0; }
+    .unit-cats::-webkit-scrollbar { height: 3px; }
+    .unit-out {
+      padding: 6px 9px; border-radius: 8px; background: var(--input-bg); border: 1px solid var(--border-shell);
+      font-family: 'Cascadia Mono', Consolas, monospace; font-size: 12.5px; font-weight: 700; color: var(--ok);
+    }
+
+    .hist-list { list-style: none; flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; }
+    .hist-item {
+      padding: 5px 8px; border-radius: 8px; background: var(--input-bg); border: 1px solid var(--border-shell);
+      cursor: pointer; display: flex; flex-direction: column; gap: 1px;
+    }
+    .hist-item:hover { border-color: var(--accent); }
+    .hist-expr { font-size: 10.5px; color: var(--text-muted); font-family: 'Cascadia Mono', Consolas, monospace; }
+    .hist-res { font-size: 11.5px; font-weight: 700; color: var(--ok); font-family: 'Cascadia Mono', Consolas, monospace; }
+
+    /* Expandable Pro Grapher Panel */
+    .graph-panel {
+      flex: 1; min-height: 260px; display: flex; flex-direction: column; gap: 6px; overflow: hidden;
+    }
+    .graph-controls {
+      display: flex; align-items: center; gap: 5px; flex-shrink: 0; min-width: 0; width: 100%;
+    }
+    .graph-inp {
+      flex: 1; min-width: 0; height: 28px; padding: 0 9px; border-radius: 8px;
+      border: 1px solid var(--border-shell); background: var(--input-bg);
+      color: var(--text-main); font-size: 11.5px; font-family: 'Cascadia Mono', Consolas, monospace;
+      outline: none; user-select: text;
+    }
+    .curve-pills {
+      display: flex; gap: 4px; flex-wrap: wrap; max-height: 48px; overflow-y: auto; flex-shrink: 0;
+    }
+    .curve-pill {
+      display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 7px;
+      border-radius: 999px; font-size: 10px; font-weight: 700;
+      font-family: 'Cascadia Mono', Consolas, monospace;
+      background: var(--surface); border: 1px solid var(--border-shell); color: var(--text-main);
+    }
+    .curve-pill.off { opacity: 0.45; }
+    .curve-dot { width: 7px; height: 7px; border-radius: 50%; cursor: pointer; }
+    .curve-x { cursor: pointer; opacity: 0.65; font-size: 10px; }
+    .curve-x:hover { opacity: 1; color: var(--err); }
+    .canvas-wrap {
+      position: relative; flex: 1; min-height: 0; border-radius: 12px; overflow: hidden;
+      border: 1px solid var(--border-shell);
+    }
+    #graph-canvas { width: 100%; height: 100%; display: block; cursor: crosshair; }
+    .graph-hud {
+      position: absolute; bottom: 6px; left: 8px; right: 8px;
+      display: flex; align-items: center; justify-content: space-between;
+      pointer-events: none; font-size: 9.5px; font-family: 'Cascadia Mono', Consolas, monospace;
+    }
+    .hud-chip {
+      padding: 2px 7px; border-radius: 999px;
+      background: rgba(9, 13, 25, 0.78); color: #e2e8f0; border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    html[data-theme="mist"] .hud-chip {
+      background: rgba(255, 255, 255, 0.88); color: #0f172a; border-color: rgba(15, 23, 42, 0.15);
+    }
+    .graph-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 5px; flex-shrink: 0;
+      min-width: 0; width: 100%; flex-wrap: wrap;
+    }
+    .graph-toggles { display: inline-flex; gap: 4px; align-items: center; flex-shrink: 0; }
+    .graph-controls .pill { flex-shrink: 0; }
+
+    /* Ultra-Slim Footer */
+    .foot {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 9.5px; color: var(--text-dim); padding-top: 2px; flex-shrink: 0;
+    }
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
     ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 999px; }
   </style>
 </head>
 <body>
   <div class="shell">
     <div class="head">
-      <div class="brand">
-        <span class="badge">Quick Calc</span>
-      </div>
-      <div class="actions">
-        <button id="deg-btn" type="button" class="btn" title="Degrees / Radians">DEG</button>
-        <button id="hist-btn" type="button" class="btn" title="Show full history">History</button>
-        <button id="clear-hist-btn" type="button" class="btn danger" title="Clear history">Clear</button>
-        <button id="guide-btn" type="button" class="btn guide" title="Detailed equations & syntax guide">? Guide</button>
-        <button id="copy-btn" type="button" class="btn" title="Copy result">Copy</button>
-        <button id="close-btn" type="button" class="btn danger" title="Close (Esc)">✕</button>
+      <div class="drag-title"><span class="dot"></span><span>STEM Calc</span></div>
+      <div class="tb">
+        <button id="angle-btn" type="button" class="pill" title="Toggle Degrees / Radians">DEG</button>
+        <button id="fmt-btn" type="button" class="pill" title="Toggle STD / SCI / ENG">STD</button>
+        <button id="frac-btn" type="button" class="pill" title="Toggle DEC / FRAC">DEC</button>
+        <button id="units-btn" type="button" class="pill" title="Unit Converter">Units</button>
+        <button id="graph-btn" type="button" class="pill" title="Pro Grapher">Graph</button>
+        <button id="history-btn" type="button" class="pill" title="History">Hist</button>
+        <button id="guide-btn" type="button" class="pill" title="Complete 12-Section Syntax Guide (F1)">? Guide</button>
+        <button id="close-btn" type="button" class="pill sq close" title="Close (Esc)">✕</button>
       </div>
     </div>
 
-    <form id="calc-form" class="form">
-      <input id="calc-input" type="text" class="input" autocomplete="off" spellcheck="false"
-        placeholder="Expression or equation..." />
-      <button type="submit" class="go" title="Solve (Enter)">=</button>
-    </form>
-
-    <div class="chips">
-      <button type="button" class="chip" data-ins="^">x^y</button>
-      <button type="button" class="chip" data-ins="sqrt(">√</button>
-      <button type="button" class="chip" data-ins="pi">π</button>
-      <button type="button" class="chip" data-ins="sin(">sin</button>
-      <button type="button" class="chip" data-ins="cos(">cos</button>
-      <button type="button" class="chip" data-ins="tan(">tan</button>
-      <button type="button" class="chip" data-ins="ln(">ln</button>
-      <button type="button" class="chip" data-ins="log(">log</button>
-      <button type="button" class="chip" data-ins="int(, 0, 1)" data-caret="4">∫</button>
-      <button type="button" class="chip" data-ins="diff(, 1)" data-caret="5">d/dx</button>
-      <button type="button" class="chip" data-ins="i">i</button>
-      <button type="button" class="chip" data-ins="ans">Ans</button>
+    <div class="expr-row">
+      <input id="expr-input" type="text" class="expr-input" placeholder="e.g. xCy=10; xPy=60 => x+y" autocomplete="off" spellcheck="false" />
+      <button id="solve-btn" type="button" class="solve-btn">↵ Solve</button>
     </div>
 
-    <div class="out-wrap">
-      <div id="calc-out" class="out muted">= 0</div>
-    </div>
-
-    <div id="hist-panel" class="hist-panel hidden">
-      <div class="hist-head">
-        <span id="hist-title" class="hist-title">Calculation History (0)</span>
-        <button id="hist-clear-inner-btn" type="button" class="btn danger">Clear All</button>
+    <div class="result-box">
+      <div class="res-left">
+        <div id="res-val" class="res-val">Ready</div>
+        <div id="res-sub" class="res-sub">Try: 1/x+x=5 => x^2+1/x^2 • factor(360) • 25 C to K</div>
       </div>
-      <div id="hist-list" class="hist-list"></div>
+      <div class="res-acts">
+        <button id="plot-current-btn" type="button" class="pill" title="Plot expression on graph">Plot</button>
+        <button id="copy-btn" type="button" class="pill" title="Copy result">Copy</button>
+      </div>
+    </div>
+
+    <!-- Units Drawer -->
+    <div id="units-drawer" class="drawer hidden">
+      <div class="drawer-head">
+        <span class="drawer-title">Unit Converter</span>
+        <button id="units-copy-btn" type="button" class="pill">Copy</button>
+      </div>
+      <div id="unit-cats" class="unit-cats"></div>
+      <div class="unit-grid">
+        <input id="unit-val" type="number" step="any" value="1" />
+        <select id="unit-from"></select>
+        <div id="unit-out" class="unit-out">1</div>
+        <select id="unit-to"></select>
+      </div>
+    </div>
+
+    <!-- History Drawer -->
+    <div id="history-drawer" class="drawer hidden">
+      <div class="drawer-head">
+        <span class="drawer-title">History</span>
+        <button id="clear-hist-btn" type="button" class="pill">Clear History</button>
+      </div>
+      <ul id="hist-list" class="hist-list"></ul>
+    </div>
+
+    <!-- Pro Grapher Panel -->
+    <div id="graph-panel" class="graph-panel hidden">
+      <div class="graph-controls">
+        <input id="graph-expr" type="text" class="graph-inp" placeholder="y=sin(x), x^2+y^2=9, polar(2*cos(3*t)), slopefield(x-y)" autocomplete="off" />
+        <button id="graph-add-btn" type="button" class="pill active">+ Add</button>
+        <button id="graph-clear-btn" type="button" class="pill">Clear</button>
+      </div>
+      <div id="curve-pills" class="curve-pills"></div>
+      <div class="canvas-wrap">
+        <canvas id="graph-canvas"></canvas>
+        <div class="graph-hud">
+          <span id="graph-coords" class="hud-chip">(0, 0)</span>
+          <span id="graph-snap" class="hud-chip">Click dot for coords • Wheel zoom</span>
+        </div>
+      </div>
+      <div class="graph-bar">
+        <div class="graph-toggles">
+          <button id="g-d1" type="button" class="pill" title="Toggle f'(x)">f'(x)</button>
+          <button id="g-d2" type="button" class="pill" title="Toggle f''(x)">f''(x)</button>
+          <button id="g-int" type="button" class="pill" title="Shade integral [-2, 2]">∫ Area</button>
+          <button id="g-pi" type="button" class="pill" title="π axis ticks">π-Axis</button>
+          <button id="g-fit" type="button" class="pill">Fit Y</button>
+          <button id="g-reset" type="button" class="pill">Reset</button>
+        </div>
+        <div class="graph-toggles">
+          <button id="g-copy-png" type="button" class="pill">Copy PNG</button>
+          <button id="g-save-shelf" type="button" class="pill active">Save to Shelf</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="foot">
+      <span id="ans-label">Ans = 0</span>
+      <span>Enter: Solve • Shift+Enter: Copy • F1: Guide • Esc: Close</span>
     </div>
   </div>
 
+  <script src="modules/glass-select.js"></script>
+  <script src="modules/number-theory.js"></script>
+  <script src="modules/units.js"></script>
+  <script src="modules/mechanics.js"></script>
+  <script src="modules/stem-math.js"></script>
+  <script src="modules/solver.js"></script>
   <script src="modules/calculator.js"></script>
+  <script src="modules/grapher.js"></script>
   <script src="calc-window.js"></script>
 </body>
 </html>

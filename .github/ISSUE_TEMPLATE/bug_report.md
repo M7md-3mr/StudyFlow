@@ -9,7 +9,7 @@ labels: bug
 A clear description of what went wrong.
 
 ### Environment
-- **StudyFlow Version**: (e.g., v5.4.0)
+- **StudyFlow Version**: (e.g., v1.0.0)
 - **Install Type**: Portable / Setup
 - **Windows Version**: Windows 10 / Windows 11
 - **Display Scaling**: (e.g., 100%, 125%, 150%)

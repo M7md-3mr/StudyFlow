@@ -1,6 +1,6 @@
 {
   "name": "studyflow",
-  "version": "5.4.0",
+  "version": "1.0.0",
   "description": "Liquid Glass desktop study suite: Flip Clock, Study Shelves, Audio, Whiteboard, Calculator & Periodic Table",
   "main": "main.js",
   "scripts": {
@@ -37,6 +37,8 @@
       "calc-guide.js",
       "periodic-window.html",
       "periodic-window.js",
+      "spotlight-window.html",
+      "spotlight-window.js",
       "package.json",
       "data/**/*",
       "modules/**/*",
