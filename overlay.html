@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="obsidian">
 <head>
   <meta charset="UTF-8" />
   <meta
@@ -8,10 +8,44 @@
   />
   <title>StudyFlow Whiteboard</title>
   <style>
+    :root, html[data-theme="obsidian"] {
+      --dock-bg: linear-gradient(155deg, rgba(20, 28, 50, 0.94), rgba(9, 13, 26, 0.96));
+      --dock-border: rgba(255, 255, 255, 0.22);
+      --dock-text: #f1f5f9;
+      --dock-muted: #94a3b8;
+      --dock-surface: rgba(255, 255, 255, 0.08);
+      --dock-hover: rgba(255, 255, 255, 0.14);
+      --dock-accent: #38bdf8;
+      --dock-input-bg: rgba(6, 10, 22, 0.8);
+      --dock-shadow: 0 14px 36px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    }
+    html[data-theme="prism"] {
+      --dock-bg: linear-gradient(155deg, rgba(30, 18, 56, 0.95), rgba(14, 10, 32, 0.97));
+      --dock-border: rgba(196, 181, 253, 0.28);
+      --dock-accent: #a78bfa;
+    }
+    html[data-theme="emerald"] {
+      --dock-bg: linear-gradient(155deg, rgba(10, 32, 29, 0.95), rgba(6, 18, 18, 0.97));
+      --dock-border: rgba(110, 231, 183, 0.28);
+      --dock-accent: #2dd4bf;
+    }
+    html[data-theme="mist"] {
+      color-scheme: light;
+      --dock-bg: linear-gradient(155deg, rgba(248, 250, 252, 0.96), rgba(226, 232, 240, 0.97));
+      --dock-border: rgba(15, 23, 42, 0.18);
+      --dock-text: #0f172a;
+      --dock-muted: #475569;
+      --dock-surface: rgba(15, 23, 42, 0.06);
+      --dock-hover: rgba(15, 23, 42, 0.11);
+      --dock-accent: #0284c7;
+      --dock-input-bg: rgba(255, 255, 255, 0.92);
+      --dock-shadow: 0 14px 34px rgba(15, 23, 42, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    }
+
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
     html, body {
       width: 100%; height: 100%; overflow: hidden; background: transparent;
-      font-family: 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif; color: #f1f5f9;
+      font-family: 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif; color: var(--dock-text);
     }
     canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
     #bg-canvas { z-index: 1; }
@@ -30,10 +64,9 @@
       position: fixed; z-index: 20; top: 14px; left: 50%; transform: translateX(-50%);
       display: flex; align-items: center; gap: 4px;
       padding: 7px 10px; border-radius: 20px; width: max-content; max-width: min(920px, calc(100vw - 24px));
-      background: linear-gradient(155deg, rgba(20, 28, 50, 0.94), rgba(9, 13, 26, 0.96));
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.22);
-      backdrop-filter: blur(22px) saturate(175%);
+      background: var(--dock-bg);
+      border: 1px solid var(--dock-border);
+      box-shadow: var(--dock-shadow);
       flex-wrap: wrap; justify-content: center; row-gap: 6px;
       transition: border-color 0.2s ease, box-shadow 0.2s ease;
     }
@@ -48,54 +81,61 @@
     }
     .grip:active { cursor: grabbing; }
     .grp { display: flex; align-items: center; gap: 3px; }
-    .vsep { width: 1px; height: 24px; background: rgba(255, 255, 255, 0.14); margin: 0 4px; }
+    .vsep { width: 1px; height: 24px; background: var(--dock-border); margin: 0 4px; opacity: 0.7; }
 
     .ibtn {
       width: 31px; height: 31px; border-radius: 10px; border: 1px solid transparent;
-      background: transparent; color: #cbd5e1; cursor: pointer;
+      background: transparent; color: var(--dock-muted); cursor: pointer;
       display: inline-flex; align-items: center; justify-content: center;
       transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease, transform 0.12s ease;
     }
     .ibtn svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; }
-    .ibtn:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+    .ibtn:hover { background: var(--dock-hover); color: var(--dock-text); }
     .ibtn:active { transform: scale(0.94); }
-    .ibtn.active { background: rgba(56, 189, 248, 0.26); border-color: rgba(56, 189, 248, 0.72); color: #fff; }
+    .ibtn.active {
+      background: color-mix(in srgb, var(--dock-accent) 24%, transparent);
+      border-color: color-mix(in srgb, var(--dock-accent) 70%, transparent);
+      color: var(--dock-text);
+    }
     .ibtn:disabled { opacity: 0.32; pointer-events: none; }
     .ibtn.danger:hover { background: rgba(244, 63, 94, 0.28); color: #fff; }
 
     /* Draw / Control PC Pass-Through Switcher */
     .mode-switch {
       display: inline-flex; padding: 2px; border-radius: 11px; gap: 2px;
-      background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.12);
+      background: var(--dock-surface); border: 1px solid var(--dock-border);
     }
     .mode-switch button {
       height: 27px; padding: 0 10px; border-radius: 8px; border: none; cursor: pointer;
-      background: transparent; color: #94a3b8; font-size: 11.5px; font-weight: 700; font-family: inherit;
+      background: transparent; color: var(--dock-muted); font-size: 11.5px; font-weight: 700; font-family: inherit;
       display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
       transition: all 0.14s ease;
     }
     .mode-switch button svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-    .mode-switch button:hover { color: #fff; }
+    .mode-switch button:hover { color: var(--dock-text); }
     .mode-switch button.active {
-      background: rgba(56, 189, 248, 0.32); color: #fff;
-      box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.6);
+      background: color-mix(in srgb, var(--dock-accent) 28%, transparent); color: var(--dock-text);
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dock-accent) 60%, transparent);
     }
     .mode-switch button.interact-active {
-      background: rgba(52, 211, 153, 0.3); color: #ecfdf5;
+      background: rgba(52, 211, 153, 0.26); color: var(--dock-text);
       box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.72);
     }
 
     .seg {
       display: inline-flex; padding: 2px; border-radius: 11px; gap: 2px;
-      background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.1);
+      background: var(--dock-surface); border: 1px solid var(--dock-border);
     }
     .seg button {
       height: 26px; padding: 0 9px; border-radius: 8px; border: none; cursor: pointer;
-      background: transparent; color: #94a3b8; font-size: 11px; font-weight: 700; font-family: inherit;
+      background: transparent; color: var(--dock-muted); font-size: 11px; font-weight: 700; font-family: inherit;
       display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
     }
-    .seg button:hover { color: #fff; }
-    .seg button.active { background: rgba(56, 189, 248, 0.3); color: #fff; box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.55); }
+    .seg button:hover { color: var(--dock-text); }
+    .seg button.active {
+      background: color-mix(in srgb, var(--dock-accent) 26%, transparent); color: var(--dock-text);
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dock-accent) 55%, transparent);
+    }
     .seg .dot { width: 9px; height: 9px; border-radius: 3px; border: 1.5px solid rgba(255, 255, 255, 0.55); }
     .dot.clear { background: repeating-conic-gradient(#94a3b8 0% 25%, transparent 0% 50%) 50% / 6px 6px; }
     .dot.white { background: #fff; }
@@ -137,27 +177,26 @@
     }
 
     .pill-btn {
-      height: 30px; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.16);
-      background: rgba(255, 255, 255, 0.08); color: #e2e8f0; font-size: 11.5px; font-weight: 700;
+      height: 30px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--dock-border);
+      background: var(--dock-surface); color: var(--dock-text); font-size: 11.5px; font-weight: 700;
       cursor: pointer; font-family: inherit; display: inline-flex; align-items: center; gap: 5px;
     }
-    .pill-btn:hover { background: rgba(255, 255, 255, 0.17); }
-    .pill-btn.primary { background: linear-gradient(135deg, #818cf8, #38bdf8); border: none; color: #06101f; }
+    .pill-btn:hover { background: var(--dock-hover); }
+    .pill-btn.primary { background: linear-gradient(135deg, var(--dock-accent), color-mix(in srgb, var(--dock-accent) 72%, #818cf8)); border: none; color: #06101f; }
     .pill-btn.primary:hover { filter: brightness(1.1); }
     .pill-btn svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
     /* ===== Custom Color Wheel Studio Popover ===== */
     #color-popover {
       position: fixed; z-index: 30; width: 266px; padding: 12px; border-radius: 18px;
-      background: linear-gradient(160deg, rgba(18, 25, 45, 0.97), rgba(8, 12, 24, 0.98));
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.2);
-      backdrop-filter: blur(24px) saturate(180%);
+      background: var(--dock-bg);
+      border: 1px solid var(--dock-border);
+      box-shadow: var(--dock-shadow);
       display: none; flex-direction: column; gap: 10px;
     }
     #color-popover.open { display: flex; }
     .cp-head { display: flex; align-items: center; justify-content: space-between; }
-    .cp-title { font-size: 11.5px; font-weight: 800; color: #e2e8f0; letter-spacing: 0.3px; }
+    .cp-title { font-size: 11.5px; font-weight: 800; color: var(--dock-text); letter-spacing: 0.3px; }
     .cp-preview-row { display: flex; align-items: center; gap: 8px; }
     .cp-preview-swatch {
       width: 28px; height: 22px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.28);
@@ -170,8 +209,8 @@
     }
     .cp-preview-fill { position: absolute; inset: 0; }
     .cp-close {
-      width: 22px; height: 22px; border-radius: 7px; border: none; background: rgba(255,255,255,0.08);
-      color: #cbd5e1; cursor: pointer; font-size: 12px; font-weight: 700;
+      width: 22px; height: 22px; border-radius: 7px; border: none; background: var(--dock-surface);
+      color: var(--dock-muted); cursor: pointer; font-size: 12px; font-weight: 700;
     }
     .cp-close:hover { background: rgba(244,63,94,0.3); color: #fff; }
 
@@ -189,8 +228,8 @@
     }
 
     .cp-slider-row { display: flex; flex-direction: column; gap: 4px; }
-    .cp-slider-meta { display: flex; justify-content: space-between; font-size: 10px; font-weight: 700; color: #94a3b8; }
-    .cp-slider-meta strong { color: #e2e8f0; font-family: 'Cascadia Mono', Consolas, monospace; }
+    .cp-slider-meta { display: flex; justify-content: space-between; font-size: 10px; font-weight: 700; color: var(--dock-muted); }
+    .cp-slider-meta strong { color: var(--dock-text); font-family: 'Cascadia Mono', Consolas, monospace; }
     .cp-track-wrap {
       position: relative; height: 14px; border-radius: 999px;
       border: 1px solid rgba(255, 255, 255, 0.22);
@@ -214,14 +253,14 @@
 
     .cp-fields { display: grid; grid-template-columns: 1.55fr 1fr 1fr 1fr; gap: 5px; }
     .cp-field { display: flex; flex-direction: column; gap: 2px; }
-    .cp-field span { font-size: 9px; font-weight: 800; color: #94a3b8; text-align: center; }
+    .cp-field span { font-size: 9px; font-weight: 800; color: var(--dock-muted); text-align: center; }
     .cp-field input {
       width: 100%; height: 26px; padding: 0 5px; border-radius: 7px; text-align: center;
-      border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(6, 10, 22, 0.8);
-      color: #f8fafc; font-family: 'Cascadia Mono', Consolas, monospace; font-size: 11px; font-weight: 700;
+      border: 1px solid var(--dock-border); background: var(--dock-input-bg);
+      color: var(--dock-text); font-family: 'Cascadia Mono', Consolas, monospace; font-size: 11px; font-weight: 700;
       outline: none; user-select: text;
     }
-    .cp-field input:focus { border-color: #38bdf8; }
+    .cp-field input:focus { border-color: var(--dock-accent); }
 
     .cp-recents { display: flex; align-items: center; gap: 6px; padding-top: 2px; }
     .cp-recents-lbl { font-size: 9.5px; font-weight: 700; color: #64748b; }
@@ -243,7 +282,7 @@
     #toast {
       position: fixed; z-index: 40; bottom: 28px; left: 50%; transform: translateX(-50%) translateY(10px);
       padding: 9px 16px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
-      background: rgba(15, 23, 42, 0.94); border: 1px solid rgba(56, 189, 248, 0.5); color: #f8fafc;
+      background: var(--dock-bg); border: 1px solid color-mix(in srgb, var(--dock-accent) 55%, transparent); color: var(--dock-text);
       opacity: 0; pointer-events: none; transition: opacity 0.2s ease, transform 0.2s ease;
     }
     #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
@@ -251,15 +290,15 @@
     /* Region Snip Selection (Image-Only, NO OCR) */
     #snip-box {
       position: fixed; z-index: 30; display: none; pointer-events: none;
-      border: 2px solid #38bdf8;
+      border: 2px solid var(--dock-accent);
       box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.48);
       border-radius: 4px;
     }
     #snip-actions {
       position: fixed; z-index: 35; display: none; align-items: center; gap: 5px;
       padding: 5px 8px; border-radius: 12px;
-      background: rgba(12, 18, 34, 0.95); border: 1px solid rgba(255, 255, 255, 0.22);
-      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.62);
+      background: var(--dock-bg); border: 1px solid var(--dock-border);
+      box-shadow: var(--dock-shadow);
     }
     #snip-actions .pill-btn { height: 28px; padding: 0 10px; font-size: 11px; }
     body.perf-mode #dock, body.perf-mode #color-popover, body.perf-mode #snip-actions {

@@ -49,6 +49,7 @@ let calcGuideWindow = null;
 let periodicWindow = null;
 let shelfWindow = null;
 let spotlightWindow = null;
+let notesWindow = null;
 let overlayDisplayInfo = null;
 let overlayInteractMode = false;
 let overlayInteractiveRects = [];
@@ -92,6 +93,7 @@ const DEFAULT_HOTKEYS = {
   whiteboard: 'CommandOrControl+Shift+4',
   island: 'CommandOrControl+Shift+5',
   clock: 'CommandOrControl+Shift+6',
+  notes: 'CommandOrControl+Shift+7',
   spotlight: 'CommandOrControl+Shift+Space',
 };
 let lastHotkeyStatus = {};
@@ -372,7 +374,7 @@ function clampToWorkArea(x, y, width, height) {
 }
 
 function reclampAllVisibleWindows() {
-  const wins = [mainWindow, shelfWindow, calcWindow, calcGuideWindow, periodicWindow, spotlightWindow];
+  const wins = [mainWindow, shelfWindow, calcWindow, calcGuideWindow, periodicWindow, spotlightWindow, notesWindow];
   for (const w of wins) {
     if (!w || w.isDestroyed() || !w.isVisible()) continue;
     const cur = w.getBounds();
@@ -406,7 +408,7 @@ function resetAllWindowPositions() {
     windowPosClock: null,
     settings: { ...(existing.settings || {}), clockCorner: 'top-right' },
   });
-  for (const kind of ['shelf', 'calc', 'calcGuide', 'periodic', 'spotlight']) {
+  for (const kind of ['shelf', 'calc', 'calcGuide', 'periodic', 'spotlight', 'notes']) {
     const w = getPopoutRef(kind);
     if (w && !w.isDestroyed() && w.isVisible()) positionPopout(w, kind, true);
   }
@@ -1042,6 +1044,7 @@ function getPopoutRef(kind) {
   if (kind === 'periodic') return periodicWindow;
   if (kind === 'shelf') return shelfWindow;
   if (kind === 'spotlight') return spotlightWindow;
+  if (kind === 'notes') return notesWindow;
   return null;
 }
 
@@ -1051,6 +1054,7 @@ function setPopoutRef(kind, win) {
   else if (kind === 'periodic') periodicWindow = win;
   else if (kind === 'shelf') shelfWindow = win;
   else if (kind === 'spotlight') spotlightWindow = win;
+  else if (kind === 'notes') notesWindow = win;
 }
 
 function getActiveTheme() {
@@ -1063,7 +1067,7 @@ function getPopoutPrefs() {
 
 function broadcastPopoutPrefs() {
   const prefs = getPopoutPrefs();
-  for (const kind of ['shelf', 'calc', 'calcGuide', 'periodic', 'spotlight']) {
+  for (const kind of ['shelf', 'calc', 'calcGuide', 'periodic', 'spotlight', 'notes']) {
     const w = getPopoutRef(kind);
     if (w && !w.isDestroyed()) {
       w.webContents.send('popout-theme', prefs.theme);
@@ -1084,6 +1088,7 @@ const POPOUT_SPECS = {
   calcGuide: { file: 'calc-guide.html', width: 760, height: 590, minWidth: 560, minHeight: 420, topRatio: 0.5 },
   periodic: { file: 'periodic-window.html', width: 656, height: 500, minWidth: 620, minHeight: 470, topRatio: 0.5 },
   spotlight: { file: 'spotlight-window.html', width: 590, height: 430, minWidth: 480, minHeight: 280, topRatio: 0.18 },
+  notes: { file: 'notes-window.html', width: 416, height: 486, minWidth: 340, minHeight: 340, topRatio: 0.2 },
 };
 
 function positionPopout(win, kind, forceCenter = false) {
@@ -1256,9 +1261,11 @@ function resolveEffectiveHotkeys(savedSettings = {}) {
   const ver = Number(savedSettings.hotkeysVersion || 0);
   const out = {};
   for (const [k, defVal] of Object.entries(DEFAULT_HOTKEYS)) {
-    if (ver >= 8 && Object.prototype.hasOwnProperty.call(src, k)) {
+    if (ver >= 9 && Object.prototype.hasOwnProperty.call(src, k)) {
       out[k] = String(src[k] || '').trim();
-    } else if (ver >= 7 && k !== 'spotlight' && Object.prototype.hasOwnProperty.call(src, k)) {
+    } else if (ver >= 8 && k !== 'notes' && Object.prototype.hasOwnProperty.call(src, k)) {
+      out[k] = String(src[k] || '').trim();
+    } else if (ver >= 7 && k !== 'spotlight' && k !== 'notes' && Object.prototype.hasOwnProperty.call(src, k)) {
       out[k] = String(src[k] || '').trim();
     } else if (src[k] && String(src[k]).trim()) {
       out[k] = String(src[k]).trim();
@@ -1280,6 +1287,7 @@ function applyCustomHotkeys(hotkeys = {}) {
     whiteboard: () => toggleScreenOverlay(),
     island: () => toggleMainViewMode('compact'),
     clock: () => toggleMainViewMode('clock'),
+    notes: () => openPopoutWindow('notes', { toggle: true }),
     spotlight: () => openPopoutWindow('spotlight', { toggle: true }),
   };
 
@@ -1323,11 +1331,12 @@ function createOverlayWindow() {
   cancelOverlayHibernation();
   const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()) || screen.getPrimaryDisplay();
   const b = display.bounds;
+  const overlayH = Math.max(100, b.height - 1);
   overlayWindow = new BrowserWindow({
     x: b.x,
     y: b.y,
     width: b.width,
-    height: b.height,
+    height: overlayH,
     show: false,
     frame: false,
     transparent: true,
@@ -1428,17 +1437,20 @@ function revealOverlay() {
   const cursor = screen.getCursorScreenPoint();
   const display = screen.getDisplayNearestPoint(cursor) || screen.getPrimaryDisplay();
   const { x, y, width, height } = display.bounds;
+  const overlayH = Math.max(100, height - 1);
   const scale = display.scaleFactor || 1;
   overlayDisplayInfo = {
     id: display.id, x, y, width, height, scale,
     physX: Math.round(x * scale), physY: Math.round(y * scale),
     physW: Math.round(width * scale), physH: Math.round(height * scale),
   };
-  win.setBounds({ x, y, width, height });
+  // 1px shorter bottom edge prevents DWM fullscreen occlusion (keeps YouTube MPO video visible)
+  win.setBounds({ x, y, width, height: overlayH });
   const saved = readData() || {};
   win.webContents.send('overlay-prefs', getPopoutPrefs());
   win.webContents.send('overlay-init', {
-    width, height, scaleFactor: scale, displayId: display.id,
+    width, height: overlayH, scaleFactor: scale, displayId: display.id,
+    theme: getActiveTheme(),
     boardMode: saved?.settings?.whiteboardMode || 'transparent',
     boardGrid: Boolean(saved?.settings?.whiteboardGrid),
   });
@@ -1537,6 +1549,7 @@ function rebuildTrayMenu() {
     { label: 'Quick Tools', enabled: false },
     { label: '  Universal Spotlight (Ctrl+Shift+Space)', click: () => openPopoutWindow('spotlight', {}) },
     { label: '  Quick Study Shelf (Ctrl+Shift+1)', click: () => openPopoutWindow('shelf', {}) },
+    { label: '  Quick Tasks & Notes (Ctrl+Shift+7)', click: () => openPopoutWindow('notes', {}) },
     { label: '  Quick Calculator (Ctrl+Shift+2)', click: () => openPopoutWindow('calc', {}) },
     { label: '  Calculator Guide (F1)', click: () => openPopoutWindow('calcGuide', {}) },
     { label: '  Periodic Table 118 (Ctrl+Shift+3)', click: () => openPopoutWindow('periodic', {}) },
@@ -1565,7 +1578,7 @@ function rebuildTrayMenu() {
 
 function createTray() {
   tray = new Tray(createAppIcon(16));
-  tray.setToolTip('StudyFlow v1.0.0 — Right-click for Tools & Quit');
+  tray.setToolTip('StudyFlow v1.1.0 — Right-click for Tools & Quit');
   rebuildTrayMenu();
   tray.on('click', () => toggleVisibility());
 }
@@ -1582,12 +1595,12 @@ async function performCleanQuit() {
   stopOverlayInteractPoll();
   cancelOverlayHibernation();
   cancelBridgeIdleShutdown();
-  for (const kind of ['shelf', 'calc', 'calcGuide', 'periodic', 'spotlight']) cancelPopoutHibernation(kind);
-  for (const w of [overlayWindow, calcWindow, calcGuideWindow, periodicWindow, shelfWindow, spotlightWindow]) {
+  for (const kind of ['shelf', 'calc', 'calcGuide', 'periodic', 'spotlight', 'notes']) cancelPopoutHibernation(kind);
+  for (const w of [overlayWindow, calcWindow, calcGuideWindow, periodicWindow, shelfWindow, spotlightWindow, notesWindow]) {
     if (w && !w.isDestroyed()) w.destroy();
   }
   overlayWindow = null; calcWindow = null; calcGuideWindow = null;
-  periodicWindow = null; shelfWindow = null; spotlightWindow = null;
+  periodicWindow = null; shelfWindow = null; spotlightWindow = null; notesWindow = null;
 
   const fadePromise = new Promise((resolve) => {
     if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible()) {
@@ -1603,7 +1616,7 @@ async function performCleanQuit() {
     if (bridgeWorker && bridgeWorker.stdin && bridgeWorker.stdin.writable) {
       const timeout = setTimeout(() => { shutdownAckResolve = null; resolve(); }, 550);
       shutdownAckResolve = () => { clearTimeout(timeout); resolve(); };
-      sendBridgeCommand({ cmd: 'SHUTDOWN', payload: {} }, true);
+      sendBridgeCommand({ cmd: 'SHUTDOWN', payload: {} });
     } else resolve();
   });
 
@@ -1677,20 +1690,29 @@ app.whenReady().then(() => {
 
   // Course-Safe default: only spawn PowerShell bridge at boot if user explicitly enabled it.
   if (pcAudioBridgeEnabled && !isLaunchedAtStartup && viewMode !== 'clock') {
-    startWindowsBridge(false);
+    startWindowsBridge();
   }
 
   const savedInit = readData() || {};
   const initHotkeys = resolveEffectiveHotkeys(savedInit.settings || {});
   applyCustomHotkeys(initHotkeys);
-  if (Number(savedInit?.settings?.hotkeysVersion || 0) < 8) {
+  if (Number(savedInit?.settings?.hotkeysVersion || 0) < 9) {
     scheduleSave({
-      settings: { ...(savedInit.settings || {}), hotkeys: initHotkeys, hotkeysVersion: 8 },
+      settings: { ...(savedInit.settings || {}), hotkeys: initHotkeys, hotkeysVersion: 9 },
     });
+  }
+
+  function broadcastTasksNotesSync(payload, senderId = -1) {
+    for (const win of [mainWindow, notesWindow]) {
+      if (win && !win.isDestroyed() && win.webContents.id !== senderId) {
+        win.webContents.send('tasks-notes-synced', payload);
+      }
+    }
   }
 
   if (app.isPackaged) {
     if (!isPortableStorage && savedInit?.settings?.startupInitialized !== true) setOpenAtLoginSafe(true);
+    else if (!isPortableStorage && savedInit?.settings?.openAtLogin === true && !hasSilentStartupEntry()) setOpenAtLoginSafe(true);
     else if (getOpenAtLoginStatus() && !hasSilentStartupEntry()) setOpenAtLoginSafe(true);
   }
 
@@ -1705,10 +1727,44 @@ app.whenReady().then(() => {
 
   // Pop-Out Windows IPC
   ipcMain.handle('open-shelf-window', () => { openPopoutWindow('shelf', {}); return { ok: true }; });
-  ipcMain.handle('open-calc-window', (_e, opts) => { openPopoutWindow('calc', opts || {}); return { ok: true }; });
+  ipcMain.handle('open-calc-window', (_e, opts) => {
+    openPopoutWindow('calc', {}, (win) => {
+      if (opts && (opts.expr || opts.mode)) win.webContents.send('calc-try-example', opts);
+    });
+    return { ok: true };
+  });
   ipcMain.handle('open-calc-guide', () => { openPopoutWindow('calcGuide', {}); return { ok: true }; });
   ipcMain.on('open-calc-guide', () => openPopoutWindow('calcGuide', {}));
   ipcMain.handle('open-spotlight-window', () => { openPopoutWindow('spotlight', {}); return { ok: true }; });
+  ipcMain.handle('open-notes-window', (_e, tab) => {
+    openPopoutWindow('notes', {}, (win) => {
+      if (tab) win.webContents.send('notes-switch-subtab', String(tab));
+    });
+    return { ok: true };
+  });
+  ipcMain.handle('notes-get-state', () => {
+    const saved = readData() || {};
+    return {
+      tasks: Array.isArray(saved.tasks) ? saved.tasks : [],
+      taskCategories: Array.isArray(saved.taskCategories) ? saved.taskCategories : undefined,
+      activeTaskCat: typeof saved.activeTaskCat === 'string' ? saved.activeTaskCat : 'all',
+      pinnedTaskId: saved.pinnedTaskId ?? null,
+      notes: typeof saved.notes === 'string' ? saved.notes : String(saved.scratchpad || ''),
+    };
+  });
+  ipcMain.handle('notes-save-state', (event, payload = {}) => {
+    const patch = {};
+    if (Array.isArray(payload.tasks)) patch.tasks = payload.tasks;
+    if (Array.isArray(payload.taskCategories)) patch.taskCategories = payload.taskCategories;
+    if (typeof payload.activeTaskCat === 'string') patch.activeTaskCat = payload.activeTaskCat;
+    if (payload.pinnedTaskId !== undefined) patch.pinnedTaskId = payload.pinnedTaskId;
+    if (typeof payload.notes === 'string') patch.notes = payload.notes;
+    if (Object.keys(patch).length > 0) {
+      scheduleSave(patch);
+      broadcastTasksNotesSync(patch, event.sender.id);
+    }
+    return true;
+  });
   ipcMain.handle('open-periodic-window', (_e, symbolOrZ) => {
     openPopoutWindow('periodic', {}, (win) => {
       if (symbolOrZ) win.webContents.send('periodic-select-element', String(symbolOrZ));
@@ -1857,6 +1913,15 @@ app.whenReady().then(() => {
     if (data && Array.isArray(data.shelves)) {
       broadcastShelvesSync(data.shelves, data.activeShelfId, event.sender.id);
     }
+    if (data && (Array.isArray(data.tasks) || Array.isArray(data.taskCategories) || typeof data.notes === 'string' || data.pinnedTaskId !== undefined || typeof data.activeTaskCat === 'string')) {
+      const tnPatch = {};
+      if (Array.isArray(data.tasks)) tnPatch.tasks = data.tasks;
+      if (Array.isArray(data.taskCategories)) tnPatch.taskCategories = data.taskCategories;
+      if (typeof data.activeTaskCat === 'string') tnPatch.activeTaskCat = data.activeTaskCat;
+      if (data.pinnedTaskId !== undefined) tnPatch.pinnedTaskId = data.pinnedTaskId;
+      if (typeof data.notes === 'string') tnPatch.notes = data.notes;
+      broadcastTasksNotesSync(tnPatch, event.sender.id);
+    }
     return true;
   });
   ipcMain.handle('save-state-sync', (event, data) => {
@@ -1864,6 +1929,15 @@ app.whenReady().then(() => {
     writeDataNow({ ...existing, ...data });
     if (data && Array.isArray(data.shelves)) {
       broadcastShelvesSync(data.shelves, data.activeShelfId, event.sender.id);
+    }
+    if (data && (Array.isArray(data.tasks) || Array.isArray(data.taskCategories) || typeof data.notes === 'string' || data.pinnedTaskId !== undefined || typeof data.activeTaskCat === 'string')) {
+      const tnPatch = {};
+      if (Array.isArray(data.tasks)) tnPatch.tasks = data.tasks;
+      if (Array.isArray(data.taskCategories)) tnPatch.taskCategories = data.taskCategories;
+      if (typeof data.activeTaskCat === 'string') tnPatch.activeTaskCat = data.activeTaskCat;
+      if (data.pinnedTaskId !== undefined) tnPatch.pinnedTaskId = data.pinnedTaskId;
+      if (typeof data.notes === 'string') tnPatch.notes = data.notes;
+      broadcastTasksNotesSync(tnPatch, event.sender.id);
     }
     return true;
   });
@@ -1962,6 +2036,13 @@ app.whenReady().then(() => {
     restarts: bridgeRestartCount,
   }));
 
+  ipcMain.on('set-theme', (_e, theme) => {
+    const safe = ['obsidian', 'prism', 'mist', 'emerald'].includes(theme) ? theme : 'obsidian';
+    const existing = readData() || {};
+    scheduleSave({ settings: { ...(existing.settings || {}), theme: safe } });
+    broadcastPopoutPrefs();
+  });
+
   ipcMain.handle('set-perf-mode', (_e, enabled) => {
     perfMode = Boolean(enabled);
     const existing = readData() || {};
@@ -2042,7 +2123,7 @@ app.whenReady().then(() => {
     const saved = readData() || {};
     const shelves = Array.isArray(saved.shelves) ? saved.shelves : [];
     const tasks = Array.isArray(saved.tasks) ? saved.tasks : [];
-    const scratchpad = String(saved.scratchpad || '');
+    const scratchpad = String(saved.notes || saved.scratchpad || '');
     return { shelves, tasks, scratchpad };
   });
 

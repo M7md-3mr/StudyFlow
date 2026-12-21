@@ -45,6 +45,7 @@ const DEFAULT_HOTKEYS = {
   whiteboard: 'CommandOrControl+Shift+4',
   island: 'CommandOrControl+Shift+5',
   clock: 'CommandOrControl+Shift+6',
+  notes: 'CommandOrControl+Shift+7',
   spotlight: 'CommandOrControl+Shift+Space',
 };
 
@@ -144,7 +145,7 @@ const state = {
     autoMinimizeOnFocus: false,
     perfMode: false,
     lastViewMode: 'compact',
-    hotkeysVersion: 8,
+    hotkeysVersion: 9,
     hotkeys: { ...DEFAULT_HOTKEYS },
   },
 };
@@ -264,6 +265,9 @@ const resetBtn = document.getElementById('reset-btn');
 const startBtn = document.getElementById('start-btn');
 const skipBtn = document.getElementById('skip-btn');
 const launchCornerClockBtn = document.getElementById('launch-corner-clock-btn');
+const launchIslandBtn = document.getElementById('launch-island-btn');
+const toggleHudOptsBtn = document.getElementById('toggle-hud-opts-btn');
+const hudOptsDrawer = document.getElementById('hud-opts-drawer');
 const pinnedGoalText = document.getElementById('pinned-goal-text');
 const completePinnedBtn = document.getElementById('complete-pinned-btn');
 const dailyGoalFill = document.getElementById('daily-goal-fill');
@@ -335,7 +339,10 @@ const toolShelfBtn = document.getElementById('tool-shelf-btn');
 const toolMinicalcBtn = document.getElementById('tool-minicalc-btn');
 const toolWhiteboardBtn = document.getElementById('tool-whiteboard-btn');
 const toolSpotlightBtn = document.getElementById('tool-spotlight-btn');
+const toolNotesBtn = document.getElementById('tool-notes-btn');
+const tasksPopoutBtn = document.getElementById('tasks-popout-btn');
 const toolPeriodicBtn = document.getElementById('tool-periodic-btn');
+const calcGraphBtn = document.getElementById('calc-graph-btn');
 
 const calcAngleBtn = document.getElementById('calc-angle-btn');
 const calcGuideBtn = document.getElementById('calc-guide-btn');
@@ -416,6 +423,7 @@ const hkButtons = {
   whiteboard: document.getElementById('hk-whiteboard'),
   island: document.getElementById('hk-island'),
   clock: document.getElementById('hk-clock'),
+  notes: document.getElementById('hk-notes'),
   spotlight: document.getElementById('hk-spotlight'),
 };
 let hotkeyStatusCache = {};
@@ -811,10 +819,11 @@ function applyTheme(theme) {
   document.querySelectorAll('.theme-swatch').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.themeChoice === safe);
   });
-  // Force immediate repaint of sliders and audio deck badges on first click
+  // Force immediate repaint of sliders, audio deck badges, and ALL open pop-out windows
   syncAllSliders();
   updateIslandAudioBar();
   updatePcMediaUI();
+  if (window.studyAPI?.setTheme) window.studyAPI.setTheme(safe);
 }
 
 // =========================================================
@@ -1234,7 +1243,7 @@ function syncTimerModeVisibility() {
   countdownPresetsArea.classList.toggle('hidden', isAn || isSw);
   countdownStage.classList.toggle('hidden', isAn || isSw);
   nudgeRow.classList.toggle('hidden', isAn || isSw);
-  autoCycleWrap.classList.toggle('hidden', isAn || isSw);
+  if (autoCycleWrap) autoCycleWrap.classList.toggle('hidden', isAn || isSw);
   flipclockStage.classList.toggle('hidden', isAn || !isSw);
   const ctrlRow = document.querySelector('#tab-focus .timer-controls');
   if (ctrlRow) ctrlRow.classList.toggle('hidden', isAn);
@@ -2147,6 +2156,38 @@ function updateIslandAudioBar() {
 // =========================================================
 function renderCalcHistory() {
   calcHistoryEl.innerHTML = '';
+  if (state.calcHistory.length === 0) {
+    const wrap = document.createElement('div');
+    wrap.className = 'calc-empty-prompt';
+    const lbl = document.createElement('span');
+    lbl.className = 'calc-empty-lbl';
+    lbl.textContent = 'Quick Try — click to solve or graph';
+    const chips = document.createElement('div');
+    chips.className = 'calc-empty-chips';
+    [
+      { expr: '1/x + x = 5 => x^2 + 1/x^2', graph: false },
+      { expr: 'factor(360)', graph: false },
+      { expr: '25 C to K', graph: false },
+      { expr: 'f(x) = 3x', graph: true },
+    ].forEach((ex) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'calc-try-chip';
+      btn.textContent = ex.expr;
+      btn.addEventListener('click', () => {
+        calcCompInput.value = ex.expr;
+        if (ex.graph) {
+          window.studyAPI.openCalcWindow({ expr: ex.expr, mode: 'graph' });
+        } else {
+          calcCompForm.requestSubmit();
+        }
+      });
+      chips.appendChild(btn);
+    });
+    wrap.append(lbl, chips);
+    calcHistoryEl.appendChild(wrap);
+    return;
+  }
   state.calcHistory.slice(0, 6).forEach((entry) => {
     const row = document.createElement('div');
     row.className = 'calc-hist-row';
@@ -2588,6 +2629,15 @@ pillDrawBtn.addEventListener('click', () => window.studyAPI.openScreenOverlay())
 cornerIslandBtn.addEventListener('click', () => setViewMode('compact'));
 cornerHubBtn.addEventListener('click', () => setViewMode('expanded'));
 launchCornerClockBtn.addEventListener('click', () => setViewMode('clock'));
+if (launchIslandBtn) launchIslandBtn.addEventListener('click', () => setViewMode('compact'));
+if (toggleHudOptsBtn && hudOptsDrawer) {
+  toggleHudOptsBtn.addEventListener('click', () => {
+    const opening = hudOptsDrawer.classList.contains('hidden');
+    hudOptsDrawer.classList.toggle('hidden', !opening);
+    toggleHudOptsBtn.textContent = opening ? 'Size ▴' : 'Size ▾';
+    toggleHudOptsBtn.setAttribute('aria-expanded', String(opening));
+  });
+}
 
 document.querySelectorAll('[data-launch-corner]').forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -3147,6 +3197,15 @@ toolMinicalcBtn.addEventListener('click', () => window.studyAPI.openCalcWindow()
 toolPeriodicBtn.addEventListener('click', () => window.studyAPI.openPeriodicWindow());
 toolWhiteboardBtn.addEventListener('click', () => window.studyAPI.openScreenOverlay());
 if (toolSpotlightBtn) toolSpotlightBtn.addEventListener('click', () => window.studyAPI.openSpotlightWindow());
+if (toolNotesBtn) toolNotesBtn.addEventListener('click', () => window.studyAPI.openNotesWindow && window.studyAPI.openNotesWindow('tasks'));
+if (tasksPopoutBtn) tasksPopoutBtn.addEventListener('click', () => {
+  const activeSub = document.querySelector('.tn-subtab.active')?.dataset?.tnSub || 'tasks';
+  if (window.studyAPI.openNotesWindow) window.studyAPI.openNotesWindow(activeSub);
+});
+if (calcGraphBtn) calcGraphBtn.addEventListener('click', () => {
+  const expr = (calcCompInput.value || '').trim();
+  window.studyAPI.openCalcWindow(expr ? { expr, mode: 'graph' } : { mode: 'graph' });
+});
 
 calcAngleBtn.addEventListener('click', () => {
   state.calcDeg = !state.calcDeg;
@@ -3247,69 +3306,23 @@ scratchpad.addEventListener('input', () => {
   clearTimeout(noteSaveTimer);
   noteSaveTimer = setTimeout(() => { persist(); notesSaved.textContent = 'Saved'; }, 300);
 });
-function escapeMdHtml(s) {
-  return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
-
 function renderSafeMarkdownPreview() {
   if (!scratchpadPreview) return;
-  const lines = (scratchpad.value || '').split(/\r?\n/);
-  const frag = document.createDocumentFragment();
-  let inCode = false;
-  let codeBuf = [];
-  const flushCode = () => {
-    if (!codeBuf.length) return;
-    const pre = document.createElement('pre'); pre.className = 'md-pre';
-    const code = document.createElement('code'); code.textContent = codeBuf.join('\n');
-    pre.appendChild(code); frag.appendChild(pre); codeBuf = [];
-  };
-  const inlineFormat = (text) => {
-    let h = escapeMdHtml(text);
-    h = h.replace(/`([^`]+)`/g, '<code class="md-code">$1</code>');
-    h = h.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-    h = h.replace(/\*([^*]+)\*/g, '<em>$1</em>');
-    return h;
-  };
-  lines.forEach((raw, idx) => {
-    if (raw.trim().startsWith('```')) {
-      if (inCode) { flushCode(); inCode = false; } else inCode = true;
-      return;
-    }
-    if (inCode) { codeBuf.push(raw); return; }
-    const chk = raw.match(/^\s*-\s+\[([ xX])\]\s+(.*)$/);
-    if (chk) {
-      const lbl = document.createElement('label'); lbl.className = 'md-check';
-      const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = chk[1].toLowerCase() === 'x';
-      cb.addEventListener('change', () => {
+  if (window.StudyFlowMarkdown) {
+    window.StudyFlowMarkdown.renderMarkdownToDOM(scratchpad.value || '', scratchpadPreview, {
+      onToggleCheckbox: (lineIdx, checked) => {
         const all = scratchpad.value.split(/\r?\n/);
-        if (all[idx] !== undefined) {
-          all[idx] = all[idx].replace(/\[([ xX])\]/, cb.checked ? '[x]' : '[ ]');
+        if (all[lineIdx] !== undefined) {
+          all[lineIdx] = all[lineIdx].replace(/\[([ xX])\]/, checked ? '[x]' : '[ ]');
           scratchpad.value = all.join('\n');
           scratchpad.dispatchEvent(new Event('input'));
           renderSafeMarkdownPreview();
         }
-      });
-      const sp = document.createElement('span');
-      if (cb.checked) sp.classList.add('md-done');
-      sp.innerHTML = inlineFormat(chk[2]);
-      lbl.append(cb, sp); frag.appendChild(lbl); return;
-    }
-    const h = raw.match(/^(#{1,3})\s+(.*)$/);
-    if (h) {
-      const el = document.createElement(`h${h[1].length + 2}`); el.className = `md-h${h[1].length}`;
-      el.innerHTML = inlineFormat(h[2]); frag.appendChild(el); return;
-    }
-    const li = raw.match(/^\s*[-*]\s+(.*)$/);
-    if (li) {
-      const p = document.createElement('div'); p.className = 'md-li';
-      p.innerHTML = `• ${inlineFormat(li[1])}`; frag.appendChild(p); return;
-    }
-    if (!raw.trim()) { const br = document.createElement('div'); br.className = 'md-gap'; frag.appendChild(br); return; }
-    const p = document.createElement('p'); p.className = 'md-p'; p.innerHTML = inlineFormat(raw); frag.appendChild(p);
-  });
-  flushCode();
-  scratchpadPreview.innerHTML = '';
-  scratchpadPreview.appendChild(frag);
+      },
+    });
+    return;
+  }
+  scratchpadPreview.textContent = scratchpad.value || '';
 }
 
 function insertNoteTimestamp() {
@@ -3420,7 +3433,7 @@ function keyEventToAccelerator(e) {
 
 async function applyAndSaveHotkeys(nextHotkeys, toastLabel = '') {
   state.settings.hotkeys = { ...nextHotkeys };
-  state.settings.hotkeysVersion = 8;
+  state.settings.hotkeysVersion = 9;
   const status = await window.studyAPI.setCustomHotkeys(state.settings.hotkeys);
   hotkeyStatusCache = status || {};
   persist();
@@ -3463,6 +3476,7 @@ settingsBtn.addEventListener('click', async () => {
   syncGlassSelect(closeActionSelect);
   startupToggle.checked = Boolean(info?.openAtLogin);
   if (pcBridgeToggle) pcBridgeToggle.checked = Boolean(state.settings.pcAudioBridgeEnabled);
+  if (autoCycleCheck) autoCycleCheck.checked = Boolean(state.autoCycle);
   if (autoMinFocusToggle) autoMinFocusToggle.checked = Boolean(state.settings.autoMinimizeOnFocus);
   if (perfModeToggle) perfModeToggle.checked = Boolean(state.settings.perfMode);
   if (info?.hotkeyStatus) hotkeyStatusCache = info.hotkeyStatus;
@@ -3481,6 +3495,21 @@ settingsBtn.addEventListener('click', async () => {
 closeSettingsDialogBtn.addEventListener('click', () => { recordingHotkeyKey = null; settingsDialog.close(); });
 doneSettingsBtn.addEventListener('click', () => { recordingHotkeyKey = null; settingsDialog.close(); });
 settingsDialog.addEventListener('close', () => { recordingHotkeyKey = null; syncHotkeyUI(); });
+
+document.querySelectorAll('.settings-tab-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const target = btn.dataset.setTab || 'appearance';
+    if (target !== 'hotkeys') recordingHotkeyKey = null;
+    document.querySelectorAll('.settings-tab-btn').forEach((b) => {
+      const on = b === btn;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', String(on));
+    });
+    document.querySelectorAll('.settings-pane').forEach((p) => {
+      p.classList.toggle('hidden', p.id !== `set-pane-${target}`);
+    });
+  });
+});
 
 for (const [key, btn] of Object.entries(hkButtons)) {
   if (!btn) continue;
@@ -4064,15 +4093,22 @@ function initGlassSelects() {
 
     if (saved.settings && typeof saved.settings === 'object') {
       const hkVer = Number(saved.settings.hotkeysVersion || 0);
-      const mergedHotkeys = hkVer >= 8
+      const mergedHotkeys = hkVer >= 9
         ? { ...DEFAULT_HOTKEYS, ...(saved.settings.hotkeys || {}) }
-        : hkVer >= 7
+        : hkVer >= 8
           ? {
             ...DEFAULT_HOTKEYS,
             ...(saved.settings.hotkeys || {}),
-            spotlight: saved.settings.hotkeys?.spotlight || DEFAULT_HOTKEYS.spotlight,
+            notes: saved.settings.hotkeys?.notes || DEFAULT_HOTKEYS.notes,
           }
-          : { ...DEFAULT_HOTKEYS };
+          : hkVer >= 7
+            ? {
+              ...DEFAULT_HOTKEYS,
+              ...(saved.settings.hotkeys || {}),
+              notes: saved.settings.hotkeys?.notes || DEFAULT_HOTKEYS.notes,
+              spotlight: saved.settings.hotkeys?.spotlight || DEFAULT_HOTKEYS.spotlight,
+            }
+            : { ...DEFAULT_HOTKEYS };
       delete mergedHotkeys.ocr;
       delete mergedHotkeys.timer;
       state.settings = {
@@ -4083,7 +4119,7 @@ function initGlassSelects() {
         savedIslandSizes: Array.isArray(saved.settings.savedIslandSizes) ? saved.settings.savedIslandSizes : [],
         savedClockSizes: Array.isArray(saved.settings.savedClockSizes) ? saved.settings.savedClockSizes : [],
         hotkeys: mergedHotkeys,
-        hotkeysVersion: 8,
+        hotkeysVersion: 9,
       };
       if (saved.settings.clockCorner) state.clockCorner = saved.settings.clockCorner;
     }
@@ -4097,6 +4133,22 @@ function initGlassSelects() {
   if (window.studyAPI.onBridgeStatus) window.studyAPI.onBridgeStatus(updateBridgeStatusPill);
   if (window.studyAPI.onStudySessionsUpdated) window.studyAPI.onStudySessionsUpdated((list) => {
     if (Array.isArray(list)) { studySessionsCache = list; if (focusSubView === 'analytics') renderAnalytics(); }
+  });
+  if (window.studyAPI.onTasksNotesSynced) window.studyAPI.onTasksNotesSynced((payload) => {
+    if (!payload || typeof payload !== 'object') return;
+    if (Array.isArray(payload.taskCategories) && payload.taskCategories.length > 0) state.taskCategories = payload.taskCategories;
+    if (Array.isArray(payload.tasks)) state.tasks = payload.tasks;
+    if (typeof payload.activeTaskCat === 'string') state.activeTaskCat = payload.activeTaskCat;
+    if (payload.pinnedTaskId !== undefined) state.pinnedTaskId = payload.pinnedTaskId;
+    if (typeof payload.notes === 'string' && document.activeElement !== scratchpad) {
+      state.notes = payload.notes;
+      if (scratchpad) scratchpad.value = payload.notes;
+      updateNotesCounter();
+      if (notesPreviewActive) renderSafeMarkdownPreview();
+    }
+    renderTaskCategories();
+    renderTasks();
+    updateTimerUI();
   });
   if (window.studyAPI.onSwitchHubTab) window.studyAPI.onSwitchHubTab((tab) => {
     const btn = document.querySelector(`.tab[data-tab="${tab}"]`);
@@ -4116,6 +4168,7 @@ function initGlassSelects() {
   renderCustomTimers();
   renderShelves();
   renderClipSlots();
+  renderCalcHistory();
   renderTasks();
   updateNotesCounter();
   updatePcMediaUI();

@@ -29,7 +29,7 @@
     html[data-theme="emerald"] {
       --bg-shell: linear-gradient(155deg, rgba(8, 28, 25, 0.96), rgba(5, 17, 16, 0.98));
       --border-shell: rgba(110, 231, 183, 0.22);
-      --shelf-accent: #34d399;
+      --shelf-accent: #2dd4bf;
     }
     html[data-theme="mist"] {
       --bg-shell: linear-gradient(160deg, rgba(248, 250, 252, 0.97), rgba(226, 232, 240, 0.97));
@@ -125,8 +125,8 @@
 
     /* Shelf Tabs */
     .tabs-bar { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-    .tabs-scroll { display: flex; gap: 4px; flex: 1; min-width: 0; overflow-x: auto; padding-bottom: 1px; }
-    .tabs-scroll::-webkit-scrollbar { height: 3px; }
+    .tabs-scroll { display: flex; gap: 4px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+    .tabs-scroll::-webkit-scrollbar { height: 0; display: none; }
     .shelf-tab {
       display: inline-flex; align-items: center; gap: 5px;
       height: 24px; padding: 0 9px; border-radius: 999px; white-space: nowrap; flex-shrink: 0;

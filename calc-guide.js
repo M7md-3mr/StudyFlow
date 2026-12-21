@@ -127,6 +127,33 @@
         { sig: 'Temperature & Pressure', rule: 'Covers °C/°F/K, atm/kPa/bar/mmHg, data, freq↔λ.', ex: '25 C to K', out: '298.15 K' },
       ],
     },
+    {
+      id: 'chem', title: '13. Chemistry',
+      items: [
+        { sig: 'molar(formula)', rule: 'Exact molar mass (g/mol), atom breakdown & mass % from 118 elements. Supports nested ()/[] & hydrates (. or ·).', ex: 'molar(CuSO4.5H2O)', out: '249.677 g/mol' },
+        { sig: 'molar(Co) vs molar(CO)', rule: 'Strictly case-sensitive element symbols (Cobalt vs Carbon Monoxide).', ex: 'molar(Al2(SO4)3)', out: '342.132 g/mol' },
+        { sig: 'balance(equation)', rule: 'Exact BigInt rational nullspace balancer. Accepts ->, =>, or = and ionic charges.', ex: 'balance(KMnO4 + HCl -> KCl + MnCl2 + H2O + Cl2)', out: '2KMnO4 + 16HCl → 2KCl + 2MnCl2 + 8H2O + 5Cl2' },
+        { sig: 'moles(mass_g, formula) / mass(n_mol, formula)', rule: 'Converts mass ↔ moles ↔ particle count (N_A = 6.022e23).', ex: 'moles(18.015, H2O)', out: '1 mol' },
+        { sig: 'molarity(M=..., n=..., V=...) / dilute(...)', rule: 'Solves omitted variable in M=n/V or M1·V1=M2·V2 (supports mL, L, mmol).', ex: 'molarity(n=0.5, V=250mL)', out: 'M = 2 mol/L' },
+        { sig: 'gas(P=..., V=..., n=..., T=...)', rule: 'Ideal gas law PV=nRT with inline units (kPa, Pa, bar, mmHg, atm, mL, m3, C, F, K).', ex: 'gas(P=101.325kPa, V=22.414L, T=0C)', out: 'n = 1 mol' },
+        { sig: 'ph(H=...) / ph(OH=...) / ph(c=..., Ka|Kb=...)', rule: 'Strong acid/base & exact quadratic weak acid/base pH, pOH, [H+], [OH-].', ex: 'ph(c=0.1, Ka=1.8e-5)', out: 'pH = 2.875' },
+      ],
+    },
+    {
+      id: 'em', title: '14. Electricity & Magnetism',
+      items: [
+        { sig: 'rser / rpar / cser / cpar', rule: 'Equivalent series/parallel resistance (Ω) and capacitance (F).', ex: 'rpar(10, 20)', out: 'Req = 6.6667 Ω' },
+        { sig: 'ohm(V=..., I=..., R=..., P=...)', rule: 'Provide any 2 variables to solve the remaining 2 (V=IR, P=VI).', ex: 'ohm(V=12, R=4)', out: 'I = 3 A, P = 36 W' },
+        { sig: 'vdiv(Vin=..., R1=..., R2=...)', rule: 'Voltage divider across R2 plus branch current.', ex: 'vdiv(Vin=12, R1=1000, R2=2000)', out: 'Vout = 8 V • I = 4 mA' },
+        { sig: 'kirchhoff(eq1, eq2) / kvl([[...]])', rule: 'Linear DC loop/nodal RREF solver returning currents & branch differences.', ex: 'kvl([[10,-4,12],[-4,12,0]])', out: 'I1 = 1.3846 A • I2 = 0.4615 A' },
+        { sig: 'rc(R=..., C=..., [V0=..., t=...])', rule: 'Time constant τ=RC plus charging Vc(t), discharging Vd(t), I(t).', ex: 'rc(R=1000, C=1e-6, V0=5, t=0.001)', out: 'τ = 1 ms • Vc = 3.1606 V' },
+        { sig: 'rlc(R=..., L=..., C=..., f=..., [V=...])', rule: 'XL, XC, impedance Z, phase φ°, resonance f0, power factor & Irms/P.', ex: 'rlc(R=100, L=0.1, C=10e-6, f=159.155, V=10)', out: 'Z = 100 Ω • φ = 0°' },
+        { sig: 'coulomb(q1=..., q2=..., r=..., F=...)', rule: 'Solves missing variable in F = ke·|q1·q2|/r² with force nature.', ex: 'coulomb(q1=1e-6, q2=-2e-6, r=0.1)', out: 'F = 1.7975 N (Attractive)' },
+        { sig: 'lorentz(q=..., v=..., B=..., [theta, m, particle])', rule: 'Magnetic force + cyclotron r, T, f. Presets: particle=proton or electron.', ex: 'lorentz(particle=proton, v=2e6, B=0.5)', out: 'F = 160.22 fN • r = 41.76 mm' },
+        { sig: 'wireforce / bwire / bloop / bsolenoid', rule: 'F=BIL sinθ and B-fields for straight wire, circular loop & solenoid.', ex: 'bwire(I=5, d=0.1)', out: 'B = 10 μT' },
+        { sig: 'mflux / faraday / transformer', rule: 'Φ=NBA cosθ (θ to normal), |ε|=N|ΔΦ/Δt| & ideal transformer ratios.', ex: 'transformer(Vp=240, Np=1200, Ns=100, Ip=0.5)', out: 'Vs = 20 V • Is = 6 A' },
+      ],
+    },
   ];
 
   let activeSecId = SECTIONS[0].id;

@@ -5,7 +5,9 @@
       require('./units'),
       require('./mechanics'),
       require('./stem-math'),
-      require('./solver')
+      require('./solver'),
+      require('./chemistry'),
+      require('./em')
     );
   } else {
     root.StudyFlowCalc = factory(
@@ -13,10 +15,12 @@
       root.StudyFlowUnits,
       root.StudyFlowMech,
       root.StudyFlowStemMath,
-      root.StudyFlowSolver
+      root.StudyFlowSolver,
+      root.StudyFlowChem,
+      root.StudyFlowEM
     );
   }
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (NT, Units, Mech, SM, Solver) {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (NT, Units, Mech, SM, Solver, Chem, EM) {
   'use strict';
 
   const SI_PREFIXES = [
@@ -193,6 +197,29 @@
           ok: true, kind: 'unit', value: unitRes.value,
           display: unitRes.formatted, sub: `${unitRes.from} → ${unitRes.to} (${unitRes.category})`,
         };
+      }
+
+      // 2.5 Chemistry & E&M Function Interception (MUST run BEFORE hasEqOp & combinatorics lexer!)
+      const preCall = input.match(/^([a-zA-Z_][a-zA-Z0-9_]*)\s*\(([\s\S]*)\)$/);
+      if (preCall) {
+        const preFn = preCall[1].toLowerCase();
+        const isChem = Chem && Chem.CHEM_FUNCTIONS && Chem.CHEM_FUNCTIONS.has(preFn);
+        const isEM = EM && EM.EM_FUNCTIONS && EM.EM_FUNCTIONS.has(preFn);
+        if (isChem || isEM) {
+          const preArgs = splitTopLevelArgs(preCall[2]);
+          const evalNumSafe = (raw) => Number(parseArgValue(raw, env, opts));
+          const evalValSafe = (raw) => parseArgValue(raw, env, opts);
+          const res = isChem
+            ? Chem.dispatch(preFn, preArgs, evalNumSafe)
+            : EM.dispatch(preFn, preArgs, evalNumSafe, evalValSafe);
+          return {
+            ok: true,
+            kind: isChem ? 'chem' : 'em',
+            value: res.value,
+            display: res.display,
+            sub: res.sub || '',
+          };
+        }
       }
 
       // 3. Free-form Equations, Systems, Combinatorics & Target Expressions (`=`, `;`, `=>`, `?`)
@@ -482,6 +509,8 @@
     NT,
     Units,
     Mech,
+    Chem,
+    EM,
     SM,
     Solver,
   };

@@ -4,7 +4,7 @@
   <p><strong>An always-on-top, offline-first Liquid Glass desktop study &amp; STEM productivity suite for Windows.</strong></p>
 
   <p>
-    <img src="https://img.shields.io/badge/Version-1.0.0-38bdf8?style=flat-square" alt="Version 1.0.0" />
+    <img src="https://img.shields.io/badge/Version-1.1.0-38bdf8?style=flat-square" alt="Version 1.1.0" />
     <img src="https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-0ea5e9?style=flat-square&logo=windows" alt="Windows 10/11" />
     <img src="https://img.shields.io/badge/Built%20with-Electron%2041-818cf8?style=flat-square&logo=electron" alt="Electron 41" />
     <img src="https://img.shields.io/badge/Offline--First-100%25%20Local-34d399?style=flat-square" alt="Offline-First" />
@@ -25,7 +25,7 @@
 
 ## Why StudyFlow?
 
-Studying from lecture videos, textbooks, PDFs, and code editors usually means constantly Alt-Tabbing between a timer, file folders, calculator, grapher, periodic table, screenshot editor, music player, and task list. **StudyFlow `v1.0.0`** brings all of them into one lightweight, **always-on-top Liquid Glass** Windows desktop suite that runs **100% locally offline** with zero cloud accounts, zero telemetry, and zero subscriptions.
+Studying from lecture videos, textbooks, PDFs, and code editors usually means constantly Alt-Tabbing between a timer, file folders, calculator, grapher, periodic table, screenshot editor, music player, and task list. **StudyFlow `v1.1.0`** brings all of them into one lightweight, **always-on-top Liquid Glass** Windows desktop suite that runs **100% locally offline** with zero cloud accounts, zero telemetry, and zero subscriptions.
 
 ---
 
@@ -50,11 +50,11 @@ Studying from lecture videos, textbooks, PDFs, and code editors usually means co
 | :---: | :---: | :---: |
 | <img src="docs/screenshots/quick-shelf.png" alt="Multi-Select Quick Study Shelf Pop-Out" width="260" /> | <img src="docs/screenshots/tasks-subtasks.png" alt="Categorized Tasks and Auto-Completing Subtasks" width="245" /> | <img src="docs/screenshots/markdown-notes.png" alt="Sanitized Markdown Quick Notes Preview" width="245" /> |
 
-### 3. Offline STEM Calculator, Pro Grapher, 12-Section Guide &amp; Periodic Table
+### 3. Offline STEM Calculator, Pro Grapher, 14-Section Guide &amp; Periodic Table
 
-| STEM Calculator &amp; Pro Grapher (`Ctrl+Shift+2`) | 12-Section Interactive Syntax Guide (`F1`) |
+| STEM Calculator &amp; Pro Grapher (`Ctrl+Shift+2`) | 14-Section Interactive Syntax Guide (`F1`) |
 | :---: | :---: |
-| <img src="docs/screenshots/quick-calc.png" alt="STEM Calculator and Pro Offline Grapher" width="440" /> | <img src="docs/screenshots/calc-guide.png" alt="Searchable 12-Section Calculator Guide" width="420" /> |
+| <img src="docs/screenshots/quick-calc.png" alt="STEM Calculator and Pro Offline Grapher" width="440" /> | <img src="docs/screenshots/calc-guide.png" alt="Searchable 14-Section Calculator Guide" width="420" /> |
 
 <div align="center">
   <p><strong>Compact 118-Element Periodic Table (<code>Ctrl+Shift+3</code>)</strong> — exact 1:1 symmetric tiles, zero scrolling, 4 themes</p>
@@ -105,7 +105,9 @@ Zero external math or charting libraries — powered by modular, safe AST engine
 - **Grades 10–12 STEM & Mechanics (`stem-math.js`, `mechanics.js`, `units.js`)**: Trig/Triangles (`SSS/SAS/ASA/AAS/SSA`), `polyDiv`/`polyRoots` (Durand-Kerner)/`parabola`, N×N matrices/`det`/`inv`/`rref`/`cramer`/`linprog`, 1- & 2-var stats (`quartiles`, `pearson`, `spearman`, `linreg`), Normal/Binomial distributions (`invnorm`), Calculus (`lim`, `diff`, `diff2`, `diffN`, `tangent`, singularity-guarded `int`, `riemann`, `areaBetween`, `volX`, `extrema`, `motion`, `euler` ODE), Complex (`demoivre`, `croots`), 3D vectors & solid geometry, Mechanics (`suvat`, `projectile`, `resultant`, `lami`, `incline`, `circular`, `energy`, `power`), and case-sensitive inline **Unit Conversions** (`25 C to K`, `12 eV to J`, `90 km/h to m/s`, `2 atm to kPa`, wavelength↔frequency, electrical, data) + compact **Units Drawer**.
 - **Calculator QoL**: `Ans` recall, persistent variable assignment (`k := 9.81`), **`STD / SCI / ENG`** (SI prefixes), **`DEC / FRAC`** toggles, and persistent **History** drawer.
 - **Pro Offline Grapher (`grapher.js`)**: HiDPI DPR-scaled `<canvas>` supporting multi-curve persistence (show/hide/delete), explicit curves with **asymptote & jump discontinuity breaks**, implicit conics (Marching Squares), inequalities, parametric, polar, ODE slope fields (click canvas to trace Euler curve), Argand diagrams, `f'(x)`/`f''(x)`/`∫ Area` toggles, clickable snap dots (roots, intercepts, extrema, intersections), wheel zoom, pan, **Reset**, **Fit Y**, **`π-Axis`**, **Copy PNG**, and **Save to Shelf**.
-- **Searchable 12-Section Interactive Guide (`? Guide` / `F1`)**: Exact syntax, rules, examples, expected outputs, and 1-click **`Copy`**, **`Try →`**, and **`Graph →`** buttons.
+- **Offline Chemistry (`chemistry.js`)**: Exact atomic masses from all 118 elements, case-sensitive formula parser (nested `()`/`[]`, hydrates `.`/`·`, ionic charges), exact `BigInt` rational equation balancer (`balance`), `molar`, `moles`/`mass`, `molarity`/`dilute`, `gas` (PV=nRT with inline units), and `ph` (strong + exact quadratic weak acid/base).
+- **Offline Electricity & Magnetism (`em.js`)**: `rser`/`rpar`, `cser`/`cpar`, `ohm`, `vdiv`, `kirchhoff`/`kvl` (RREF), `rc`, `rlc`, `coulomb`, `lorentz` (with `proton`/`electron` presets & cyclotron `r, T, f`), `wireforce`, `bwire`, `bloop`, `bsolenoid`, `mflux`, `faraday`, and `transformer`.
+- **Searchable 14-Section Interactive Guide (`? Guide` / `F1`)**: Exact syntax, rules, examples, expected outputs, and 1-click **`Copy`**, **`Try →`**, and **`Graph →`** buttons — now including **Section 13: Chemistry** and **Section 14: Electricity & Magnetism**.
 
 ### 5. Compact 118-Element Periodic Table (`Ctrl+Shift+3`)
 - All **118 elements** displayed simultaneously in mathematically symmetric 1:1 square tiles with **zero scrolling**, themed cleanly across all 4 themes.
@@ -127,7 +129,7 @@ Zero external math or charting libraries — powered by modular, safe AST engine
 ### 8. Course-Safe Audio, Tasks, Markdown Quick Notes & Crash-Safe Storage
 - **Unified Audio Control Center**: Course-Safe default (`pcAudioBridgeEnabled = false` so no PowerShell runs at startup alongside protected course platforms), opt-in WinRT media & CoreAudio per-app mixer, **My Audio** multi-shelf groups & linked local folders, and synthesized offline Ambience (Rain, Brown Noise, Ocean, Fireplace) + optional streams.
 - **Categorized Tasks & Auto-Completing Subtasks**: Nested subtasks auto-complete parent tasks when all children are checked.
-- **Markdown Quick Notes**: Toggle sanitized zero-XSS **Preview** with headings, bold/italic, inline/fenced code, lists, interactive `- [ ]` checklists, and **`Ctrl+T`** timestamp insertion.
+- **Markdown Quick Notes + Offline KaTeX**: Toggle sanitized zero-XSS **Preview** with headings, bold/italic, inline/fenced code, lists, interactive `- [ ]` checklists, **`Ctrl+T`** timestamp insertion, and **100% offline KaTeX LaTeX math** (`$F=qvB$`, `$$...$$`) in both the main Hub and floating Tasks & Notes pop-out.
 - **Crash-Safe Atomic Persistence**: Writes via `<file>.tmp` + `fsync` + retry rename with 3 rolling `.bak` backups and automatic recovery, plus **Export / Import Full Backup (`.json`)** in Settings.
 
 ---
@@ -144,8 +146,9 @@ All shortcuts work globally across Windows and can be rebound or disabled in **S
 | `Ctrl+Shift+4` | Toggle **Screen Whiteboard** (`V`: Control PC, `S`: Snip-to-Shelf, `Ctrl+S`: Save PNG) |
 | `Ctrl+Shift+5` | Toggle **Dynamic Island Pill** |
 | `Ctrl+Shift+6` | Toggle **Corner Video Clock** |
+| `Ctrl+Shift+7` | Toggle **Quick Tasks & Notes** (Floating Checklist & Markdown) |
 | `Ctrl+Shift+Space` | Toggle **Universal Offline STEM Spotlight** |
-| `F1` | Open **12-Section Calculator & Syntax Guide** |
+| `F1` | Open **14-Section Calculator & Syntax Guide** |
 
 ---
 
@@ -155,8 +158,8 @@ Download the latest Windows binaries from the **[Releases](https://github.com/M7
 
 | Package | Best For | Data Storage | Windows Startup |
 | :--- | :--- | :--- | :--- |
-| **`StudyFlow-Setup-1.0.0.exe`** | Daily installation on your PC | `%APPDATA%\studyflow\` | Starts quietly in System Tray on boot (all hotkeys active; toggle anytime in Tray or Settings) |
-| **`StudyFlow-Portable-1.0.0.exe`** | USB / zero-install / quick testing | `StudyFlow-Data/` next to `.exe` | Optional (toggle anytime in System Tray or Settings) |
+| **`StudyFlow-Setup-1.1.0.exe`** | Daily installation on your PC | `%APPDATA%\studyflow\` | Starts quietly in System Tray on boot (all hotkeys active; toggle anytime in Tray or Settings) |
+| **`StudyFlow-Portable-1.1.0.exe`** | USB / zero-install / quick testing | `StudyFlow-Data/` next to `.exe` | Optional (toggle anytime in System Tray or Settings) |
 
 > **System Requirements**: Windows 10 or Windows 11 (64-bit). 100% offline after download.
 
@@ -201,12 +204,16 @@ StudyFlow/
 ├── styles.css                # Liquid Glass design system (4 themes & Battery Saver .perf-mode)
 ├── shelf-window.html/.js     # Multi-select Quick Study Shelf (batch Drag IN/OUT, atomic delete)
 ├── calc-window.html/.js      # Quick STEM Calculator, Units Drawer, History & expandable Pro Grapher
-├── calc-guide.html/.js       # Searchable 12-section Calculator & Syntax Guide (Copy / Try / Graph)
+├── calc-guide.html/.js       # Searchable 14-section Calculator & Syntax Guide (Copy / Try / Graph)
 ├── periodic-window.html/.js  # Compact 118-element square Periodic Table & rich inspector
 ├── spotlight-window.html/.js # Lean 3-source Universal Offline STEM Spotlight palette
+├── notes-window.html/.js     # Floating Quick Tasks & Markdown+KaTeX Notes pop-out (live synced)
 ├── overlay.html/.js          # Screen Whiteboard, Control PC pass-through, Snip-to-Shelf & Color Wheel
 ├── modules/
 │   ├── calculator.js         # Unified STEM dispatcher (Ans, :=, STD/SCI/ENG, DEC/FRAC)
+│   ├── chemistry.js          # Molar mass, BigInt rational balancer, gas laws, molarity & pH
+│   ├── em.js                 # DC/RC/RLC circuits, Kirchhoff, Coulomb, Lorentz, B-fields & Faraday
+│   ├── markdown.js           # Unified zero-XSS Markdown + offline KaTeX renderer
 │   ├── solver.js             # Safe AST parser, inline C/P, free-form equations, systems & invariants
 │   ├── number-theory.js      # BigInt Miller-Rabin, Pollard rho, egcd, Diophantine, CRT, Base-N
 │   ├── stem-math.js          # Trig, poly, matrices, LP, stats, distributions, calculus, vectors
@@ -214,6 +221,8 @@ StudyFlow/
 │   ├── units.js              # Case-sensitive inline unit converter & wavelength↔frequency bridge
 │   ├── grapher.js            # DPR-scaled multi-mode Canvas grapher (asymptote break, Marching Squares)
 │   └── glass-select.js       # Reusable theme-matched Liquid Glass dropdown component
+├── vendor/
+│   └── katex/                # Local offline KaTeX JS, CSS & 20 .woff2 fonts (zero CDN)
 ├── data/
 │   └── stem-data.js          # Physical & chemical properties for all 118 elements
 ├── workers/

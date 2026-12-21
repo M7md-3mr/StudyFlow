@@ -1,6 +1,6 @@
 {
   "name": "studyflow",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Liquid Glass desktop study suite: Flip Clock, Study Shelves, Audio, Whiteboard, Calculator & Periodic Table",
   "main": "main.js",
   "scripts": {
@@ -39,11 +39,14 @@
       "periodic-window.js",
       "spotlight-window.html",
       "spotlight-window.js",
+      "notes-window.html",
+      "notes-window.js",
       "package.json",
       "data/**/*",
       "modules/**/*",
       "workers/**/*",
-      "assets/**/*"
+      "assets/**/*",
+      "vendor/**/*"
     ],
     "asarUnpack": [
       "workers/**/*"
@@ -81,6 +84,9 @@
       "uninstallerIcon": "assets/icon.ico",
       "installerHeaderIcon": "assets/icon.ico",
       "installerSidebar": "assets/installer-sidebar.bmp",
+      "uninstallerSidebar": "assets/installer-sidebar.bmp",
+      "include": "build/installer.nsh",
+      "deleteAppDataOnUninstall": false,
       "artifactName": "StudyFlow-Setup-${version}.exe"
     }
   },
@@ -106,6 +112,8 @@
   "devDependencies": {
     "electron": "^41.0.0",
     "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "katex": "^0.19.1"
   }
 }
-

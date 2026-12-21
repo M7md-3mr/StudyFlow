@@ -5,9 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta
     http-equiv="Content-Security-Policy"
-    content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; media-src 'self' file: https://ice2.somafm.com https://*.somafm.com data: blob:; connect-src 'self' https://ice2.somafm.com https://*.somafm.com;"
+    content="default-src 'self'; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; media-src 'self' file: https://ice2.somafm.com https://*.somafm.com data: blob:; connect-src 'self' https://ice2.somafm.com https://*.somafm.com;"
   />
   <title>StudyFlow</title>
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -215,11 +216,6 @@
           </button>
         </div>
 
-        <label id="auto-cycle-wrap" class="micro-toggle focus-autocycle-line no-drag" title="Auto-advance Focus -> Short Break -> Long Rest">
-          <input id="auto-cycle-check" type="checkbox" />
-          <span>Auto Cycle Focus / Breaks</span>
-        </label>
-
         <!-- Subject Study Analytics Sub-View -->
         <div id="analytics-stage" class="analytics-stage hidden no-drag">
           <div class="analytics-head">
@@ -229,8 +225,11 @@
               <div class="kpi-card"><span class="kpi-lbl">This Week</span><strong id="an-week">0m</strong></div>
             </div>
             <div class="analytics-export-row">
-              <button id="an-export-csv-btn" type="button" class="tiny-pill-toggle">Export CSV</button>
-              <button id="an-export-md-btn" type="button" class="tiny-pill-toggle accent-pill">Export .md</button>
+              <span class="analytics-export-lbl">Study Reports</span>
+              <div class="notes-actions">
+                <button id="an-export-csv-btn" type="button" class="tiny-pill-toggle">Export CSV</button>
+                <button id="an-export-md-btn" type="button" class="tiny-pill-toggle accent-pill">Export .md</button>
+              </div>
             </div>
           </div>
           <div class="glass-card heatmap-card">
@@ -317,26 +316,27 @@
           </button>
         </div>
 
-        <!-- Video Study Transparent Corner Clock Launcher Card -->
+        <!-- Compact Floating Timer Launcher Bar + Collapsible Size/Corner Drawer -->
         <div class="glass-card video-hud-card no-drag">
-          <div class="video-hud-top">
-            <div class="video-hud-info">
-              <div class="video-hud-title">Corner Clock &amp; Dynamic Island</div>
-              <div class="video-hud-sub">Ctrl+Shift+5 Island • Ctrl+Shift+6 Corner • Ctrl+Scroll resizes</div>
-            </div>
-            <div class="video-hud-actions">
-              <div class="corner-mini-grid" role="group" aria-label="Snap corner">
-                <button type="button" class="corner-dot-btn" data-launch-corner="top-left" title="Launch in Top-Left">↖</button>
-                <button type="button" class="corner-dot-btn" data-launch-corner="top-right" title="Launch in Top-Right">↗</button>
-                <button type="button" class="corner-dot-btn" data-launch-corner="bottom-left" title="Launch in Bottom-Left">↙</button>
-                <button type="button" class="corner-dot-btn" data-launch-corner="bottom-right" title="Launch in Bottom-Right">↘</button>
-              </div>
-              <button id="launch-corner-clock-btn" type="button" class="glass-pill-btn primary-soft">Float Clock</button>
+          <div class="video-hud-compact-row">
+            <span class="video-hud-lbl">Float Timer</span>
+            <div class="video-hud-pills">
+              <button id="launch-island-btn" type="button" class="tiny-pill-toggle" title="Dynamic Island Pill (Ctrl+Shift+5)">Island</button>
+              <button id="launch-corner-clock-btn" type="button" class="tiny-pill-toggle accent-pill" title="Corner Video Clock (Ctrl+Shift+6)">Corner Clock</button>
+              <button id="toggle-hud-opts-btn" type="button" class="tiny-pill-toggle" title="Corner position &amp; clock size" aria-expanded="false">Size ▾</button>
             </div>
           </div>
-          <div class="hud-quick-sizes">
-            <span class="hud-size-lbl">Clock Size</span>
-            <div id="focus-clock-sizes" class="size-chips-inline"></div>
+          <div id="hud-opts-drawer" class="hud-opts-drawer hidden">
+            <div class="corner-mini-grid" role="group" aria-label="Snap corner">
+              <button type="button" class="corner-dot-btn" data-launch-corner="top-left" title="Launch in Top-Left">↖</button>
+              <button type="button" class="corner-dot-btn" data-launch-corner="top-right" title="Launch in Top-Right">↗</button>
+              <button type="button" class="corner-dot-btn" data-launch-corner="bottom-left" title="Launch in Bottom-Left">↙</button>
+              <button type="button" class="corner-dot-btn" data-launch-corner="bottom-right" title="Launch in Bottom-Right">↘</button>
+            </div>
+            <div class="hud-quick-sizes">
+              <span class="hud-size-lbl">Size</span>
+              <div id="focus-clock-sizes" class="size-chips-inline"></div>
+            </div>
           </div>
         </div>
 
@@ -599,13 +599,21 @@
             <span class="tool-tile-title">Screen Whiteboard</span>
             <span class="tool-tile-sub">Draw, Snip &amp; Color Wheel</span>
           </button>
-          <button id="tool-spotlight-btn" type="button" class="glass-card tool-tile tool-tile-wide">
+          <button id="tool-spotlight-btn" type="button" class="glass-card tool-tile">
             <div class="tool-tile-head">
               <span class="tool-tile-badge cyan">Search</span>
               <span class="tool-hk-tag">Ctrl+Shift+Space</span>
             </div>
             <span class="tool-tile-title">STEM Spotlight</span>
-            <span class="tool-tile-sub">Math, Elements, Shelves &amp; Notes</span>
+            <span class="tool-tile-sub">Math, Elements &amp; Workspace</span>
+          </button>
+          <button id="tool-notes-btn" type="button" class="glass-card tool-tile">
+            <div class="tool-tile-head">
+              <span class="tool-tile-badge rose">Notes</span>
+              <span class="tool-hk-tag">Ctrl+Shift+7</span>
+            </div>
+            <span class="tool-tile-title">Tasks &amp; Notes</span>
+            <span class="tool-tile-sub">Checklist &amp; Markdown pop-out</span>
           </button>
         </div>
 
@@ -638,7 +646,10 @@
             </form>
             <div class="calc-result-bar">
               <div id="calc-comp-result" class="calc-result-val multi">= 0</div>
-              <button id="calc-copy-btn" type="button" class="tiny-pill-toggle">Copy</button>
+              <div class="calc-result-actions">
+                <button id="calc-graph-btn" type="button" class="tiny-pill-toggle accent-pill" title="Plot in Pro Grapher">Graph</button>
+                <button id="calc-copy-btn" type="button" class="tiny-pill-toggle">Copy</button>
+              </div>
             </div>
             <div id="calc-history" class="calc-history"></div>
           </div>
@@ -658,9 +669,12 @@
 
       <!-- ==================== TAB 5: TASKS & QUICK NOTES ==================== -->
       <section id="tab-tasks" class="tab-panel">
-        <div class="subtabs two-col no-drag">
-          <button type="button" class="tn-subtab active" data-tn-sub="tasks">Study Tasks</button>
-          <button type="button" class="tn-subtab" data-tn-sub="notes">Quick Notes</button>
+        <div class="tasks-top-row no-drag">
+          <div class="subtabs two-col">
+            <button type="button" class="tn-subtab active" data-tn-sub="tasks">Study Tasks</button>
+            <button type="button" class="tn-subtab" data-tn-sub="notes">Quick Notes</button>
+          </div>
+          <button id="tasks-popout-btn" type="button" class="glass-pill-btn accent-soft tasks-pop-btn" title="Open floating Tasks & Notes window (Ctrl+Shift+7)">Pop Out ↗</button>
         </div>
 
         <div id="tn-sub-tasks" class="tn-sub-panel active">
@@ -718,7 +732,7 @@
         <label for="opacity-slider">Glass</label>
         <input id="opacity-slider" type="range" class="glass-slider footer-slider" min="0.52" max="1" step="0.02" value="0.96" />
       </div>
-      <span class="shortcut-hint" id="footer-mode-hint">StudyFlow v1.0.0</span>
+      <span class="shortcut-hint" id="footer-mode-hint">StudyFlow v1.1.0</span>
     </footer>
   </div>
 
@@ -809,195 +823,249 @@
       <button id="close-settings-dialog-btn" type="button" class="icon-btn-sm" aria-label="Close"><svg class="ico-sm" viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
     </div>
 
+    <div class="settings-tabs" role="tablist" aria-label="Settings sections">
+      <button type="button" class="settings-tab-btn active" data-set-tab="appearance" role="tab" aria-selected="true">Appearance</button>
+      <button type="button" class="settings-tab-btn" data-set-tab="behavior" role="tab" aria-selected="false">Behavior</button>
+      <button type="button" class="settings-tab-btn" data-set-tab="hotkeys" role="tab" aria-selected="false">Hotkeys</button>
+      <button type="button" class="settings-tab-btn" data-set-tab="data" role="tab" aria-selected="false">Data</button>
+    </div>
+
     <div class="settings-body">
-      <div class="setting-block">
-        <span class="setting-label">Liquid Glass Theme</span>
-        <div class="theme-grid">
-          <button type="button" class="theme-swatch active" data-theme-choice="obsidian"><span class="swatch-preview swatch-obsidian"></span><span>Obsidian</span></button>
-          <button type="button" class="theme-swatch" data-theme-choice="prism"><span class="swatch-preview swatch-prism"></span><span>Prism</span></button>
-          <button type="button" class="theme-swatch" data-theme-choice="mist"><span class="swatch-preview swatch-mist"></span><span>Clear Mist</span></button>
-          <button type="button" class="theme-swatch" data-theme-choice="emerald"><span class="swatch-preview swatch-emerald"></span><span>Emerald</span></button>
+      <!-- TAB 1: APPEARANCE -->
+      <div id="set-pane-appearance" class="settings-pane">
+        <div class="setting-block">
+          <span class="setting-label">Liquid Glass Theme</span>
+          <div class="theme-grid">
+            <button type="button" class="theme-swatch active" data-theme-choice="obsidian"><span class="swatch-preview swatch-obsidian"></span><span>Obsidian</span></button>
+            <button type="button" class="theme-swatch" data-theme-choice="prism"><span class="swatch-preview swatch-prism"></span><span>Prism</span></button>
+            <button type="button" class="theme-swatch" data-theme-choice="mist"><span class="swatch-preview swatch-mist"></span><span>Clear Mist</span></button>
+            <button type="button" class="theme-swatch" data-theme-choice="emerald"><span class="swatch-preview swatch-emerald"></span><span>Emerald</span></button>
+          </div>
+          <span class="setting-hint">Syncs instantly across Hub, Shelf, Calc, Grapher, Periodic Table, Spotlight, Notes &amp; Whiteboard.</span>
         </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">Corner Video Clock Opacity</div>
+            <div class="setting-desc">How transparent the corner clock stays over videos</div>
+          </div>
+          <div class="inline-slider-wrap">
+            <input id="clock-opacity-slider" type="range" class="glass-slider compact-slider" min="0.35" max="1" step="0.03" value="0.78" />
+            <span id="clock-opacity-val" class="vol-readout">78%</span>
+          </div>
+        </div>
+
+        <div class="setting-block size-studio-block">
+          <div class="size-studio-head">
+            <span class="setting-label">Dynamic Island Size</span>
+            <span id="island-size-val" class="vol-readout">100%</span>
+          </div>
+          <div class="size-slider-row">
+            <input id="island-scale-slider" type="range" class="glass-slider" min="0.70" max="1.45" step="0.01" value="1" />
+            <button id="save-island-size-btn" type="button" class="tiny-pill-toggle accent-pill" title="Save current Dynamic Island size">+ Save Size</button>
+          </div>
+          <div id="island-size-chips" class="size-chips-wrap"></div>
+        </div>
+
+        <div class="setting-block size-studio-block">
+          <div class="size-studio-head">
+            <span class="setting-label">Corner Video Clock Size</span>
+            <span id="clock-size-val" class="vol-readout">100%</span>
+          </div>
+          <div class="size-slider-row">
+            <input id="clock-scale-slider" type="range" class="glass-slider" min="0.65" max="1.75" step="0.01" value="1" />
+            <button id="save-clock-size-btn" type="button" class="tiny-pill-toggle accent-pill" title="Save current Corner Clock size">+ Save Size</button>
+          </div>
+          <div id="clock-size-chips" class="size-chips-wrap"></div>
+        </div>
+
+        <label class="setting-toggle-row">
+          <div>
+            <div class="setting-label">Reduce Blur &amp; Transparency</div>
+            <div class="setting-desc">Battery Saver: crisp low-GPU surfaces across all 4 themes</div>
+          </div>
+          <input id="perf-mode-toggle" type="checkbox" class="glass-switch" />
+        </label>
       </div>
 
-      <div class="setting-row">
-        <div>
-          <div class="setting-label">Corner Video Clock Opacity</div>
-          <div class="setting-desc">How transparent the corner clock stays over videos</div>
+      <!-- TAB 2: BEHAVIOR -->
+      <div id="set-pane-behavior" class="settings-pane hidden">
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">Daily Study Goal (minutes)</div>
+            <div class="setting-desc">Tracks your daily progress bar &amp; streak</div>
+          </div>
+          <input id="daily-goal-input" type="number" class="compact-num-input" min="15" max="720" step="15" value="120" />
         </div>
-        <div class="inline-slider-wrap">
-          <input id="clock-opacity-slider" type="range" class="glass-slider compact-slider" min="0.35" max="1" step="0.03" value="0.78" />
-          <span id="clock-opacity-val" class="vol-readout">78%</span>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">Open StudyFlow As</div>
+            <div class="setting-desc">Default window mode on launch</div>
+          </div>
+          <select id="start-mode-select" class="glass-select">
+            <option value="last">Remember Last</option>
+            <option value="compact">Dynamic Island</option>
+            <option value="expanded">Full Study Hub</option>
+            <option value="clock">Corner Video Clock</option>
+          </select>
         </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">Close Button Behavior</div>
+            <div class="setting-desc">What happens when clicking X</div>
+          </div>
+          <select id="close-action-select" class="glass-select">
+            <option value="ask">Smart Ask (Recommended)</option>
+            <option value="tray">Hide to System Tray</option>
+            <option value="quit">Quit App Immediately</option>
+          </select>
+        </div>
+
+        <label class="setting-toggle-row">
+          <div>
+            <div class="setting-label">Launch with Windows (System Tray)</div>
+            <div class="setting-desc">Starts quietly in Tray on boot • Open tools via hotkeys</div>
+          </div>
+          <input id="startup-toggle" type="checkbox" class="glass-switch" />
+        </label>
+
+        <label class="setting-toggle-row">
+          <div>
+            <div class="setting-label">PC Media &amp; App Audio Bridge</div>
+            <div class="setting-desc">Persistent hidden PowerShell • <span id="bridge-status-pill" class="bridge-pill">Idle</span></div>
+          </div>
+          <input id="pc-bridge-toggle" type="checkbox" class="glass-switch" />
+        </label>
+
+        <label class="setting-toggle-row">
+          <div>
+            <div class="setting-label">Auto Cycle Focus &amp; Breaks</div>
+            <div class="setting-desc">Automatically advance Focus → Short Break → Long Rest</div>
+          </div>
+          <input id="auto-cycle-check" type="checkbox" class="glass-switch" />
+        </label>
+
+        <label class="setting-toggle-row">
+          <div>
+            <div class="setting-label">Auto-Minimize Hub on Focus Start</div>
+            <div class="setting-desc">Switches Hub to Island / Clock when a timer starts</div>
+          </div>
+          <input id="auto-min-focus-toggle" type="checkbox" class="glass-switch" />
+        </label>
       </div>
 
-      <!-- Dynamic Island & Corner Clock Size Studio (Presets + Custom Saved Sizes) -->
-      <div class="setting-block size-studio-block">
-        <div class="size-studio-head">
-          <span class="setting-label">Dynamic Island Size</span>
-          <span id="island-size-val" class="vol-readout">100%</span>
-        </div>
-        <div class="size-slider-row">
-          <input id="island-scale-slider" type="range" class="glass-slider" min="0.70" max="1.45" step="0.01" value="1" />
-          <button id="save-island-size-btn" type="button" class="tiny-pill-toggle accent-pill" title="Save current Dynamic Island size">+ Save Size</button>
-        </div>
-        <div id="island-size-chips" class="size-chips-wrap"></div>
-      </div>
-
-      <div class="setting-block size-studio-block">
-        <div class="size-studio-head">
-          <span class="setting-label">Corner Video Clock Size</span>
-          <span id="clock-size-val" class="vol-readout">100%</span>
-        </div>
-        <div class="size-slider-row">
-          <input id="clock-scale-slider" type="range" class="glass-slider" min="0.65" max="1.75" step="0.01" value="1" />
-          <button id="save-clock-size-btn" type="button" class="tiny-pill-toggle accent-pill" title="Save current Corner Clock size">+ Save Size</button>
-        </div>
-        <div id="clock-size-chips" class="size-chips-wrap"></div>
-      </div>
-
-      <div class="setting-row">
-        <div>
-          <div class="setting-label">Daily Study Goal (minutes)</div>
-          <div class="setting-desc">Tracks your daily progress bar &amp; streak</div>
-        </div>
-        <input id="daily-goal-input" type="number" class="compact-num-input" min="15" max="720" step="15" value="120" />
-      </div>
-
-      <div class="setting-row">
-        <div>
-          <div class="setting-label">Open StudyFlow As</div>
-          <div class="setting-desc">Default window mode on launch</div>
-        </div>
-        <select id="start-mode-select" class="glass-select">
-          <option value="last">Remember Last</option>
-          <option value="compact">Dynamic Island</option>
-          <option value="expanded">Full Study Hub</option>
-          <option value="clock">Corner Video Clock</option>
-        </select>
-      </div>
-
-      <div class="setting-row">
-        <div>
-          <div class="setting-label">Close Button Behavior</div>
-          <div class="setting-desc">What happens when clicking X</div>
-        </div>
-        <select id="close-action-select" class="glass-select">
-          <option value="ask">Smart Ask (Recommended)</option>
-          <option value="tray">Hide to System Tray</option>
-          <option value="quit">Quit App Immediately</option>
-        </select>
-      </div>
-
-      <label class="setting-toggle-row">
-        <div>
-          <div class="setting-label">Launch with Windows (System Tray)</div>
-          <div class="setting-desc">Starts quietly in Tray on boot • Open tools anytime via hotkeys</div>
-        </div>
-        <input id="startup-toggle" type="checkbox" class="glass-switch" />
-      </label>
-
-      <label class="setting-toggle-row">
-        <div>
-          <div class="setting-label">PC Media &amp; App Audio Bridge</div>
-          <div class="setting-desc">Uses persistent hidden PowerShell • <span id="bridge-status-pill" class="bridge-pill">Idle</span></div>
-        </div>
-        <input id="pc-bridge-toggle" type="checkbox" class="glass-switch" />
-      </label>
-
-      <label class="setting-toggle-row">
-        <div>
-          <div class="setting-label">Auto-Minimize Hub on Focus Start</div>
-          <div class="setting-desc">Opt-in: switches Hub to Dynamic Island / Clock when timer starts</div>
-        </div>
-        <input id="auto-min-focus-toggle" type="checkbox" class="glass-switch" />
-      </label>
-
-      <label class="setting-toggle-row">
-        <div>
-          <div class="setting-label">Reduce Blur &amp; Transparency (Battery Saver)</div>
-          <div class="setting-desc">Crisp low-GPU translucent surfaces across all 4 themes</div>
-        </div>
-        <input id="perf-mode-toggle" type="checkbox" class="glass-switch" />
-      </label>
-
-      <!-- Click-to-Record Global Hotkeys (Defaults: Ctrl+Shift+1..6) -->
-      <div class="setting-block">
-        <span class="setting-label">Global Hotkeys — Click a box, then press keys</span>
-        <div class="hotkeys-grid">
-          <div class="hotkey-row">
-            <span>Quick Study Shelf</span>
-            <div class="hk-ctrl">
-              <button id="hk-shelf" type="button" class="hotkey-recorder" data-hk-key="shelf">Ctrl+Shift+1</button>
-              <button type="button" class="hk-clear-one" data-hk-clear="shelf" title="Clear hotkey">×</button>
+      <!-- TAB 3: GLOBAL HOTKEYS -->
+      <div id="set-pane-hotkeys" class="settings-pane hidden">
+        <div class="setting-block">
+          <span class="setting-label">Click any shortcut box, then press keys</span>
+          <div class="hotkeys-grid">
+            <div class="hotkey-row">
+              <span>Quick Study Shelf</span>
+              <div class="hk-ctrl">
+                <button id="hk-shelf" type="button" class="hotkey-recorder" data-hk-key="shelf">Ctrl+Shift+1</button>
+                <button type="button" class="hk-clear-one" data-hk-clear="shelf" title="Clear hotkey">×</button>
+              </div>
+            </div>
+            <div class="hotkey-row">
+              <span>Quick Calculator</span>
+              <div class="hk-ctrl">
+                <button id="hk-calc" type="button" class="hotkey-recorder" data-hk-key="calc">Ctrl+Shift+2</button>
+                <button type="button" class="hk-clear-one" data-hk-clear="calc" title="Clear hotkey">×</button>
+              </div>
+            </div>
+            <div class="hotkey-row">
+              <span>Periodic Table</span>
+              <div class="hk-ctrl">
+                <button id="hk-periodic" type="button" class="hotkey-recorder" data-hk-key="periodic">Ctrl+Shift+3</button>
+                <button type="button" class="hk-clear-one" data-hk-clear="periodic" title="Clear hotkey">×</button>
+              </div>
+            </div>
+            <div class="hotkey-row">
+              <span>Screen Whiteboard</span>
+              <div class="hk-ctrl">
+                <button id="hk-whiteboard" type="button" class="hotkey-recorder" data-hk-key="whiteboard">Ctrl+Shift+4</button>
+                <button type="button" class="hk-clear-one" data-hk-clear="whiteboard" title="Clear hotkey">×</button>
+              </div>
+            </div>
+            <div class="hotkey-row">
+              <span>Dynamic Island Pill</span>
+              <div class="hk-ctrl">
+                <button id="hk-island" type="button" class="hotkey-recorder" data-hk-key="island">Ctrl+Shift+5</button>
+                <button type="button" class="hk-clear-one" data-hk-clear="island" title="Clear hotkey">×</button>
+              </div>
+            </div>
+            <div class="hotkey-row">
+              <span>Corner Video Clock</span>
+              <div class="hk-ctrl">
+                <button id="hk-clock" type="button" class="hotkey-recorder" data-hk-key="clock">Ctrl+Shift+6</button>
+                <button type="button" class="hk-clear-one" data-hk-clear="clock" title="Clear hotkey">×</button>
+              </div>
+            </div>
+            <div class="hotkey-row">
+              <span>Quick Tasks &amp; Notes</span>
+              <div class="hk-ctrl">
+                <button id="hk-notes" type="button" class="hotkey-recorder" data-hk-key="notes">Ctrl+Shift+7</button>
+                <button type="button" class="hk-clear-one" data-hk-clear="notes" title="Clear hotkey">×</button>
+              </div>
+            </div>
+            <div class="hotkey-row">
+              <span>STEM Spotlight</span>
+              <div class="hk-ctrl">
+                <button id="hk-spotlight" type="button" class="hotkey-recorder" data-hk-key="spotlight">Ctrl+Shift+Space</button>
+                <button type="button" class="hk-clear-one" data-hk-clear="spotlight" title="Clear hotkey">×</button>
+              </div>
             </div>
           </div>
-          <div class="hotkey-row">
-            <span>Quick Calculator</span>
-            <div class="hk-ctrl">
-              <button id="hk-calc" type="button" class="hotkey-recorder" data-hk-key="calc">Ctrl+Shift+2</button>
-              <button type="button" class="hk-clear-one" data-hk-clear="calc" title="Clear hotkey">×</button>
-            </div>
+          <div class="hotkey-actions">
+            <button id="reset-hotkeys-btn" type="button" class="tiny-pill-toggle accent-pill">Reset Defaults</button>
+            <button id="clear-hotkeys-btn" type="button" class="tiny-pill-toggle">Disable All</button>
           </div>
-          <div class="hotkey-row">
-            <span>Periodic Table</span>
-            <div class="hk-ctrl">
-              <button id="hk-periodic" type="button" class="hotkey-recorder" data-hk-key="periodic">Ctrl+Shift+3</button>
-              <button type="button" class="hk-clear-one" data-hk-clear="periodic" title="Clear hotkey">×</button>
-            </div>
-          </div>
-          <div class="hotkey-row">
-            <span>Screen Whiteboard</span>
-            <div class="hk-ctrl">
-              <button id="hk-whiteboard" type="button" class="hotkey-recorder" data-hk-key="whiteboard">Ctrl+Shift+4</button>
-              <button type="button" class="hk-clear-one" data-hk-clear="whiteboard" title="Clear hotkey">×</button>
-            </div>
-          </div>
-          <div class="hotkey-row">
-            <span>Dynamic Island Pill</span>
-            <div class="hk-ctrl">
-              <button id="hk-island" type="button" class="hotkey-recorder" data-hk-key="island">Ctrl+Shift+5</button>
-              <button type="button" class="hk-clear-one" data-hk-clear="island" title="Clear hotkey">×</button>
-            </div>
-          </div>
-          <div class="hotkey-row">
-            <span>Corner Video Clock</span>
-            <div class="hk-ctrl">
-              <button id="hk-clock" type="button" class="hotkey-recorder" data-hk-key="clock">Ctrl+Shift+6</button>
-              <button type="button" class="hk-clear-one" data-hk-clear="clock" title="Clear hotkey">×</button>
-            </div>
-          </div>
-          <div class="hotkey-row">
-            <span>STEM Spotlight</span>
-            <div class="hk-ctrl">
-              <button id="hk-spotlight" type="button" class="hotkey-recorder" data-hk-key="spotlight">Ctrl+Shift+Space</button>
-              <button type="button" class="hk-clear-one" data-hk-clear="spotlight" title="Clear hotkey">×</button>
-            </div>
-          </div>
-        </div>
-        <div class="hotkey-actions">
-          <button id="reset-hotkeys-btn" type="button" class="tiny-pill-toggle">Reset Defaults</button>
-          <button id="clear-hotkeys-btn" type="button" class="tiny-pill-toggle">Disable All</button>
-          <button id="reset-positions-btn" type="button" class="tiny-pill-toggle">Reset Window Positions</button>
         </div>
       </div>
 
-      <div class="portable-info-box">
-        <div class="portable-info-head">
-          <span id="portable-badge" class="status-pill on">Portable Mode</span>
-          <div class="notes-actions">
-            <button id="export-backup-btn" type="button" class="link-btn">Export Backup</button>
-            <button id="import-backup-btn" type="button" class="link-btn">Import</button>
-            <button id="open-captures-dir-btn" type="button" class="link-btn">Captures</button>
-            <button id="open-data-dir-btn" type="button" class="link-btn">Data</button>
+      <!-- TAB 4: DATA & STORAGE -->
+      <div id="set-pane-data" class="settings-pane hidden">
+        <div class="portable-info-box">
+          <div class="portable-info-head">
+            <span class="setting-label">Storage Location</span>
+            <span id="portable-badge" class="status-pill on">Portable Mode</span>
           </div>
+          <div id="portable-path-text" class="portable-path">Loading storage path...</div>
         </div>
-        <div id="portable-path-text" class="portable-path">Loading storage path...</div>
+
+        <div class="settings-data-grid">
+          <button id="export-backup-btn" type="button" class="data-action-btn accent">
+            <strong>Export Backup</strong>
+            <span>Save full .json snapshot</span>
+          </button>
+          <button id="import-backup-btn" type="button" class="data-action-btn">
+            <strong>Import Backup</strong>
+            <span>Restore from .json file</span>
+          </button>
+          <button id="open-data-dir-btn" type="button" class="data-action-btn">
+            <strong>Data Folder</strong>
+            <span>Settings, shelves &amp; logs</span>
+          </button>
+          <button id="open-captures-dir-btn" type="button" class="data-action-btn">
+            <strong>Captures Folder</strong>
+            <span>Whiteboard &amp; snip PNGs</span>
+          </button>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">Window Recovery</div>
+            <div class="setting-desc">Re-center Hub, Island, Clock &amp; all pop-outs</div>
+          </div>
+          <button id="reset-positions-btn" type="button" class="tiny-pill-toggle accent-pill">Reset Positions</button>
+        </div>
       </div>
     </div>
 
     <div class="dialog-foot">
-      <span class="version-label" id="app-version-label">StudyFlow v1.0.0</span>
+      <span class="version-label" id="app-version-label">StudyFlow v1.1.0</span>
       <button id="done-settings-btn" type="button" class="glass-btn primary" autofocus>Done</button>
     </div>
   </dialog>
@@ -1017,12 +1085,17 @@
 
   <div id="toast" class="glass-toast" role="status" aria-live="polite"></div>
 
+  <script src="data/stem-data.js"></script>
   <script src="modules/number-theory.js"></script>
   <script src="modules/units.js"></script>
   <script src="modules/mechanics.js"></script>
   <script src="modules/stem-math.js"></script>
   <script src="modules/solver.js"></script>
+  <script src="modules/chemistry.js"></script>
+  <script src="modules/em.js"></script>
   <script src="modules/calculator.js"></script>
+  <script src="vendor/katex/katex.min.js"></script>
+  <script src="modules/markdown.js"></script>
   <script src="renderer.js"></script>
 </body>
 </html>

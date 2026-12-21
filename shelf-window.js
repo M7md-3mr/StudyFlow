@@ -524,6 +524,14 @@
     }
   });
 
+  // Smooth horizontal wheel scroll on shelf tabs
+  shelfTabsEl.addEventListener('wheel', (e) => {
+    if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+      shelfTabsEl.scrollLeft += e.deltaY;
+      e.preventDefault();
+    }
+  }, { passive: false });
+
   // Sync Listeners
   api.onThemeSync((theme) => document.documentElement.setAttribute('data-theme', theme || 'obsidian'));
   api.onPrefsSync((prefs) => applyPrefs(prefs));

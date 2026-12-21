@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld('studyAPI', {
   setCustomHotkeys: (hotkeys) => ipcRenderer.invoke('set-custom-hotkeys', hotkeys),
   getHotkeyStatus: () => ipcRenderer.invoke('get-hotkey-status'),
   setPerfMode: (enabled) => ipcRenderer.invoke('set-perf-mode', Boolean(enabled)),
+  setTheme: (theme) => ipcRenderer.send('set-theme', theme),
   openDataFolder: () => ipcRenderer.send('open-data-folder'),
   openCapturesFolder: () => ipcRenderer.send('open-captures-folder'),
 
@@ -47,6 +48,7 @@ contextBridge.exposeInMainWorld('studyAPI', {
   onPerfModeChanged: (cb) => safeOn('perf-mode-changed', cb),
   onBridgeStatus: (cb) => safeOn('bridge-status-changed', cb),
   onStudySessionsUpdated: (cb) => safeOn('study-sessions-updated', cb),
+  onTasksNotesSynced: (cb) => safeOn('tasks-notes-synced', cb),
   reportTimerState: (info) => ipcRenderer.send('timer-state-changed', info),
 
   // Clipboard (Multi-Slot Study Clipboard)
@@ -85,6 +87,7 @@ contextBridge.exposeInMainWorld('studyAPI', {
   openCalcGuide: () => ipcRenderer.invoke('open-calc-guide'),
   openPeriodicWindow: (symbolOrZ) => ipcRenderer.invoke('open-periodic-window', symbolOrZ),
   openSpotlightWindow: () => ipcRenderer.invoke('open-spotlight-window'),
+  openNotesWindow: (tab) => ipcRenderer.invoke('open-notes-window', tab),
 
   // External Windows Media & Per-App Audio Mixer
   mediaCommand: (payload) => ipcRenderer.send('media-command', payload),

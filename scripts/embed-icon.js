@@ -118,6 +118,7 @@ exports.default = async function afterPack(context) {
     '--set-version-string', 'ProductName', 'StudyFlow',
     '--set-version-string', 'FileDescription', 'StudyFlow - Liquid Glass Desktop Study Suite',
     '--set-version-string', 'CompanyName', 'StudyFlow',
+    '--set-version-string', 'LegalCopyright', 'Copyright (C) 2026 M7md-3mr - StudyFlow',
     '--set-version-string', 'OriginalFilename', 'StudyFlow.exe',
     '--set-file-version', winVer,
     '--set-product-version', winVer,

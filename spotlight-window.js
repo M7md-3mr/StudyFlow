@@ -28,8 +28,8 @@
     if (!q) {
       out.push({
         type: 'hint', badge: 'Math', badgeCls: 'math',
-        title: 'Type any math, equation, combinatorics, or unit conversion',
-        sub: 'Examples: xCy=10; xPy=60 => x+y  •  factor(360)  •  25 C to K',
+        title: 'Type any math, equation, chemistry, E&M, or unit conversion',
+        sub: 'Examples: molar(H2SO4)  •  rpar(10, 20)  •  xCy=10; xPy=60 => x+y  •  25 C to K',
         hint: 'LIVE', run: () => inputEl.focus(),
       });
       return out;
@@ -38,8 +38,11 @@
     // 1. Live Math, Equations, Combinatorics, Number Theory & Unit Conversions
     const mathRes = Calc.evaluate(q, { angleMode: 'DEG', numFmt: 'STD' });
     if (mathRes && mathRes.ok && !mathRes.empty && mathRes.display) {
+      const badgeLabel = mathRes.kind === 'unit'
+        ? 'Unit'
+        : (mathRes.kind === 'chem' ? 'Chem' : (mathRes.kind === 'em' ? 'E&M' : 'Math'));
       out.push({
-        type: 'math', badge: mathRes.kind === 'unit' ? 'Unit' : 'Math', badgeCls: 'math',
+        type: 'math', badge: badgeLabel, badgeCls: 'math',
         title: mathRes.display,
         sub: mathRes.sub || `${q}`,
         hint: 'Enter: Copy • Shift: Calc',
@@ -101,8 +104,12 @@
           type: 'task', badge: 'Task', badgeCls: 'shelf',
           title: t.text || t.title,
           sub: `${t.category || 'Study'} • ${t.done ? 'Completed' : 'Active'}`,
-          hint: 'Open Hub',
-          run: () => { api.openHubTab('tasks'); api.closeSelf(); },
+          hint: 'Open Tasks',
+          run: () => {
+            if (api.openNotesWindow) api.openNotesWindow('tasks');
+            else api.openHubTab('tasks');
+            api.closeSelf();
+          },
         });
       }
     }
@@ -115,8 +122,12 @@
           type: 'note', badge: 'Note', badgeCls: 'shelf',
           title: matchLine.trim().slice(0, 70),
           sub: 'Quick Notes match',
-          hint: 'Copy Line',
-          run: async () => { await api.copyText(matchLine.trim()); api.closeSelf(); },
+          hint: 'Copy • Shift: Open',
+          run: async (shift) => {
+            if (shift && api.openNotesWindow) api.openNotesWindow('notes');
+            else await api.copyText(matchLine.trim());
+            api.closeSelf();
+          },
         });
       }
     }

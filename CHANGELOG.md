@@ -2,6 +2,13 @@
 
 All notable changes to **StudyFlow** are documented in this file.
 
+## [1.1.0] — 2026-12-21
+### Added
+- **Offline LaTeX Math Rendering in Markdown Quick Notes (KaTeX)**: Bundled `vendor/katex/` (`katex.min.js`, `katex.min.css`, and 20 `.woff2` fonts) locally with zero CDN links and unified rendering across both the main Hub and floating Tasks & Notes pop-out (`modules/markdown.js`). Supports single- & multi-line `$$...$$` display blocks and conservative `$...$` inline math (leaving currency like `$5 to $10` untouched), protects fenced & inline code blocks, enforces `trust: false` and zero-XSS HTML escaping, and keeps interactive `- [ ]` checklists and `Ctrl+T` timestamps across all 4 themes and `.perf-mode`.
+- **Offline Chemistry Module (`modules/chemistry.js`)**: Uses exact atomic masses directly from `data/stem-data.js` (now UMD-compatible for Node & Browser) and exact `BigInt` rational nullspace arithmetic. Includes case-sensitive formula parsing with nested `()`/`[]`, hydrates (`.`/`·`), and ionic charges; `molar`, `balance` (`->`, `=>`, `=` + ionic charge balance), `moles`/`mass`, `molarity`/`dilute`, `gas` (PV=nRT with inline units `kPa`/`Pa`/`bar`/`mmHg`/`atm`, `mL`/`m3`/`L`, `C`/`F`/`K`), and `ph` (strong + exact quadratic weak acid/base).
+- **Offline Electricity & Magnetism Module (`modules/em.js`)**: Exact SI physical constants and solvers for `rser`, `rpar`, `cser`, `cpar`, `ohm`, `vdiv`, `kirchhoff`/`kvl` (using `SM.matRref`), `rc`, `rlc`, `coulomb`, `lorentz` (`particle=proton|electron` presets + cyclotron `r, T, f`), `wireforce`, `bwire`, `bloop`, `bsolenoid`, `mflux` (`θ` relative to normal), `faraday`, and `transformer`.
+- **Spotlight, 14-Section Guide & Expanded Verification Suite**: Intercepted Chemistry & E&M before `hasEqOp` in `modules/calculator.js` so there is zero conflict with `C`/`P` combinatorics or equation solving; enabled instant Chemistry/E&M evaluation in Spotlight (`Chem`/`E&M` badges); expanded `? Guide` (`F1`) from 12 to **14 searchable sections**; and expanded `tests/verify-math.js` with Chemistry, E&M, lexer non-interference, and Markdown+KaTeX/XSS tests.
+
 ## [1.0.0] — 2026-12-20
 ### Added
 - **Multi-Select Quick Study Shelf Overhaul**: ID-based `Click`, `Ctrl+Click`, `Shift+Click`, `Ctrl+A`, `Esc` selection, symmetrical selection bar (`Remove Selected`, `Clear`), atomic batch Drag IN, Electron `startDrag({ file, files, icon })` multi-item Drag OUT with skipped-item feedback, atomic bulk delete (`Delete`/`Backspace`), and missing-item `Missing` badge + 1-click **Relocate** (`Fix`). Removed **Launch All**.
@@ -10,6 +17,7 @@ All notable changes to **StudyFlow** are documented in this file.
 - **Universal Offline STEM Spotlight (`Ctrl+Shift+Space`)**: Lean 3-source Liquid Glass command palette (Live Math/Units, 118 Elements pinned in Periodic Table, and Shelves/Tasks/Notes — zero Formula Vault).
 - **Whiteboard Region Snip-to-Shelf (`S`)**: High-DPI image-only capture (zero OCR) composited with annotations, floating **Copy PNG / Save to Shelf / Save As... / Cancel** bar, and bounded 40-snapshot Undo/Redo cap.
 - **Markdown Quick Notes & Subject Study Analytics**: Sanitized zero-XSS Markdown Preview toggle with interactive checklists, `Ctrl+T` timestamp insertion, relative `./assets/` Shelf Markdown export, subject-tagged sessions (`study-sessions.json`), pure-SVG 12-week heatmap, subject breakdown bars, and CSV/Markdown report export.
+- **Floating Quick Tasks & Notes Pop-Out (`Ctrl+Shift+7`)**: Always-on-top `notes-window` completing a symmetrical `2 × 3` Tools grid with live bidirectional sync to the main Hub, subtasks, Active Goal pinning, interactive Markdown checklists, and `Ctrl+T` timestamps.
 - **Core Reliability & Battery Saver Mode**: Single-instance lock, `clampBoundsToVisibleDisplay` multi-monitor/DPI recovery + Tray **Reset All Window Positions**, atomic writes (`tmp` + `fsync` + retry rename + 3 `.bak` copies) + full backup Export/Import, global hotkey conflict amber warnings, opt-in **Auto-Minimize Hub on Focus Start**, and **Reduce Blur & Transparency** (`.perf-mode`) across all 4 themes.
 
 ### Removed

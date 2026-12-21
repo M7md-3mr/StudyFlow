@@ -1,4 +1,8 @@
-(function (global) {
+(function (root, factory) {
+  const api = factory();
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  if (root) root.StudyFlowSTEM = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   // Periodic Table Core: [Z, Symbol, Name, Mass, Col, Row, Category, Phase, EN, Valence, Config]
   // Categories: nm=Nonmetal, ng=Noble Gas, am=Alkali Metal, ae=Alkaline Earth, mt=Metalloid,
   //             hl=Halogen, tm=Transition Metal, pm=Post-Transition, ln=Lanthanide, ac=Actinide
@@ -314,8 +318,8 @@
     };
   });
 
-  global.StudyFlowSTEM = {
+  return {
     ELEMENTS,
     CATEGORY_NAMES,
   };
-})(window);
+});

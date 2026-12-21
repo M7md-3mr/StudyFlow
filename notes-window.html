@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="obsidian">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:;"
+  />
+  <title>StudyFlow — Tasks &amp; Notes</title>
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg-shell: linear-gradient(160deg, rgba(17, 23, 41, 0.96), rgba(9, 13, 25, 0.98));
+      --border: rgba(255, 255, 255, 0.16);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --dim: #64748b;
+      --surface: rgba(255, 255, 255, 0.055);
+      --surface-hi: rgba(255, 255, 255, 0.11);
+      --input-bg: rgba(5, 9, 20, 0.68);
+      --accent: #38bdf8;
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --danger: #fb7185;
+      --shadow: 0 14px 34px rgba(0, 0, 0, 0.56);
+    }
+    html[data-theme="prism"] {
+      color-scheme: dark;
+      --bg-shell: linear-gradient(155deg, rgba(24, 16, 46, 0.96), rgba(14, 10, 30, 0.98));
+      --border: rgba(196, 181, 253, 0.22);
+      --accent: #a78bfa;
+    }
+    html[data-theme="emerald"] {
+      color-scheme: dark;
+      --bg-shell: linear-gradient(155deg, rgba(8, 28, 25, 0.96), rgba(5, 17, 16, 0.98));
+      --border: rgba(110, 231, 183, 0.22);
+      --accent: #2dd4bf;
+    }
+    html[data-theme="mist"] {
+      color-scheme: light;
+      --bg-shell: linear-gradient(160deg, rgba(248, 250, 252, 0.98), rgba(226, 232, 240, 0.98));
+      --border: rgba(15, 23, 42, 0.15);
+      --text: #0f172a;
+      --muted: #475569;
+      --dim: #64748b;
+      --surface: rgba(15, 23, 42, 0.048);
+      --surface-hi: rgba(15, 23, 42, 0.095);
+      --input-bg: rgba(255, 255, 255, 0.88);
+      --accent: #0284c7;
+      --ok: #059669;
+      --warn: #d97706;
+      --danger: #e11d48;
+      --shadow: 0 12px 28px rgba(15, 23, 42, 0.18);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden; background: transparent;
+      font-family: 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+      color: var(--text); user-select: none;
+    }
+    .hidden { display: none !important; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+    .shell {
+      width: calc(100% - 16px); height: calc(100% - 16px); margin: 8px; padding: 12px;
+      border-radius: 20px;
+      background:
+        radial-gradient(240px 120px at 14% 0%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 72%),
+        var(--bg-shell);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+      display: flex; flex-direction: column; gap: 8px; overflow: hidden;
+    }
+    body.perf-mode .shell { background: var(--bg-shell); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.34); }
+
+    /* Symmetrical Header */
+    .head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      height: 28px; flex-shrink: 0;
+    }
+    .brand {
+      display: inline-flex; align-items: center; gap: 7px; min-width: 0;
+      -webkit-app-region: drag; cursor: grab; flex: 1; height: 100%;
+    }
+    .brand-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+    .brand-title { font-size: 13px; font-weight: 800; white-space: nowrap; }
+
+    .head-right { display: inline-flex; align-items: center; gap: 5px; -webkit-app-region: no-drag; flex-shrink: 0; }
+    .seg-tabs {
+      display: inline-flex; align-items: center; gap: 2px; padding: 2px;
+      border-radius: 999px; background: var(--surface); border: 1px solid var(--border);
+    }
+    .seg-tab {
+      height: 22px; padding: 0 9px; border-radius: 999px; border: none; background: transparent;
+      color: var(--muted); font-size: 10px; font-weight: 700; font-family: inherit;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+    .seg-tab:hover { color: var(--text); }
+    .seg-tab.active {
+      background: color-mix(in srgb, var(--accent) 22%, transparent);
+      color: var(--text);
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 48%, transparent);
+    }
+    .seg-cnt {
+      font-size: 9px; font-weight: 800; padding: 0 5px; border-radius: 999px;
+      background: var(--surface-hi); color: var(--muted);
+    }
+    .seg-tab.active .seg-cnt { color: var(--accent); }
+
+    .close-btn {
+      width: 26px; height: 26px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text); font-size: 11px; font-weight: 700;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+    .close-btn:hover { background: rgba(244, 63, 94, 0.24); border-color: rgba(244, 63, 94, 0.52); }
+
+    .pane { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; }
+
+    /* Category Filter Chips */
+    .cat-strip {
+      display: flex; align-items: center; gap: 4px; overflow-x: auto; flex-shrink: 0;
+      scrollbar-width: none; padding-bottom: 1px;
+    }
+    .cat-strip::-webkit-scrollbar { height: 0; }
+    .cat-chip {
+      height: 23px; padding: 0 9px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--muted); font-size: 10px; font-weight: 700;
+      font-family: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+      white-space: nowrap; flex-shrink: 0; transition: all 0.12s ease;
+    }
+    .cat-chip:hover { background: var(--surface-hi); color: var(--text); }
+    .cat-chip.active {
+      color: var(--text);
+      border-color: var(--c, var(--accent));
+      background: color-mix(in srgb, var(--c, var(--accent)) 20%, transparent);
+    }
+    .cat-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--c, var(--accent)); flex-shrink: 0; }
+
+    /* Quick Add Form */
+    .add-row { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+    .txt-inp {
+      flex: 1; min-width: 0; height: 30px; padding: 0 10px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--input-bg);
+      color: var(--text); font-size: 11.5px; font-family: inherit; outline: none; user-select: text;
+    }
+    .txt-inp:focus { border-color: var(--accent); }
+    .cat-sel-wrap { width: 92px; flex-shrink: 0; }
+    .add-btn {
+      width: 30px; height: 30px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+      background: color-mix(in srgb, var(--accent) 24%, transparent); color: var(--text);
+      font-size: 16px; font-weight: 700; cursor: pointer; flex-shrink: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .add-btn:hover { background: color-mix(in srgb, var(--accent) 36%, transparent); }
+
+    /* Progress Bar */
+    .prog-wrap { display: flex; flex-direction: column; gap: 4px; flex-shrink: 0; }
+    .prog-meta { display: flex; align-items: center; justify-content: space-between; font-size: 10px; color: var(--muted); }
+    .prog-right { display: inline-flex; align-items: center; gap: 8px; }
+    .link-btn {
+      border: none; background: transparent; color: var(--accent); font-size: 10px;
+      font-weight: 700; cursor: pointer; font-family: inherit; padding: 0;
+    }
+    .link-btn:hover { text-decoration: underline; }
+    .prog-track { height: 5px; border-radius: 999px; background: var(--surface-hi); overflow: hidden; }
+    .prog-fill {
+      height: 100%; border-radius: 999px; width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--ok));
+      transition: width 0.2s ease;
+    }
+
+    /* Scrollable Task List */
+    .task-list {
+      flex: 1; min-height: 0; overflow-y: auto; list-style: none;
+      display: flex; flex-direction: column; gap: 5px; padding-right: 2px;
+    }
+    .task-list::-webkit-scrollbar { width: 4px; }
+    .task-list::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 999px; }
+
+    .task-card {
+      padding: 7px 8px; border-radius: 12px; border: 1px solid var(--border);
+      background: var(--surface); display: flex; flex-direction: column; gap: 5px;
+      transition: border-color 0.12s ease, background 0.12s ease;
+    }
+    .task-card:hover { background: var(--surface-hi); }
+    .task-card.pinned {
+      border-color: color-mix(in srgb, var(--warn) 55%, transparent);
+      background: color-mix(in srgb, var(--warn) 8%, var(--surface));
+    }
+    .task-row { display: flex; align-items: center; gap: 7px; }
+    .task-chk { accent-color: var(--accent); width: 14px; height: 14px; cursor: pointer; flex-shrink: 0; }
+    .task-title {
+      flex: 1; min-width: 0; font-size: 11.5px; font-weight: 600; color: var(--text);
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer;
+    }
+    .task-title.done { text-decoration: line-through; opacity: 0.55; }
+    .task-badge {
+      font-size: 8.5px; font-weight: 800; padding: 1px 6px; border-radius: 999px;
+      background: color-mix(in srgb, var(--c, var(--accent)) 18%, transparent);
+      color: var(--c, var(--accent)); flex-shrink: 0;
+    }
+    .task-acts { display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0; }
+    .mini-act {
+      width: 21px; height: 21px; border-radius: 6px; border: none; background: transparent;
+      color: var(--muted); font-size: 11px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .mini-act:hover { background: var(--surface-hi); color: var(--text); }
+    .mini-act.pin-on { color: var(--warn); }
+    .mini-act.del:hover { background: rgba(244, 63, 94, 0.22); color: var(--danger); }
+
+    .sub-list {
+      display: flex; flex-direction: column; gap: 3px;
+      padding-left: 20px; border-left: 2px solid color-mix(in srgb, var(--accent) 26%, transparent);
+      margin-left: 6px;
+    }
+    .sub-row { display: flex; align-items: center; gap: 6px; font-size: 10.5px; color: var(--muted); }
+    .sub-row input[type="checkbox"] { accent-color: var(--ok); width: 12px; height: 12px; cursor: pointer; }
+    .sub-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sub-row span.done { text-decoration: line-through; opacity: 0.55; }
+    .sub-add-row { display: flex; gap: 4px; margin-top: 2px; }
+    .sub-inp {
+      flex: 1; height: 24px; padding: 0 7px; border-radius: 7px;
+      border: 1px solid var(--border); background: var(--input-bg);
+      color: var(--text); font-size: 10.5px; font-family: inherit; outline: none; user-select: text;
+    }
+    .sub-inp:focus { border-color: var(--accent); }
+
+    /* Notes Pane */
+    .notes-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-shrink: 0;
+    }
+    .notes-acts { display: inline-flex; align-items: center; gap: 4px; }
+    .pill-btn {
+      height: 24px; padding: 0 9px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text); font-size: 10px; font-weight: 700;
+      font-family: inherit; cursor: pointer; white-space: nowrap;
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+    .pill-btn:hover { background: var(--surface-hi); }
+    .pill-btn.accent {
+      background: color-mix(in srgb, var(--accent) 20%, transparent);
+      border-color: color-mix(in srgb, var(--accent) 52%, transparent);
+    }
+    .saved-tag { font-size: 9.5px; font-weight: 700; color: var(--ok); }
+
+    .notes-area {
+      flex: 1; min-height: 0; width: 100%; resize: none; padding: 11px 12px;
+      border-radius: 14px; border: 1px solid var(--border); background: var(--input-bg);
+      color: var(--text); font-family: 'Cascadia Mono', Consolas, monospace; font-size: 11.5px;
+      line-height: 1.5; outline: none; user-select: text;
+    }
+    .notes-area:focus { border-color: var(--accent); }
+    .notes-area::-webkit-scrollbar, .notes-preview::-webkit-scrollbar { width: 4px; }
+    .notes-area::-webkit-scrollbar-thumb, .notes-preview::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35); border-radius: 999px;
+    }
+
+    .notes-preview {
+      flex: 1; min-height: 0; width: 100%; padding: 11px 12px; overflow-y: auto;
+      border-radius: 14px; border: 1px solid var(--border); background: var(--input-bg);
+      color: var(--text); font-size: 12px; line-height: 1.5; user-select: text;
+    }
+    .md-h1 { font-size: 15px; font-weight: 800; color: var(--accent); margin: 3px 0 5px; }
+    .md-h2 { font-size: 13.5px; font-weight: 800; margin: 3px 0 4px; }
+    .md-h3 { font-size: 12px; font-weight: 800; margin: 2px 0 3px; }
+    .md-p { margin: 2px 0; }
+    .md-li { padding-left: 8px; margin: 2px 0; }
+    .md-gap { height: 5px; }
+    .md-check { display: flex; align-items: center; gap: 7px; margin: 3px 0; cursor: pointer; }
+    .md-check input { accent-color: var(--accent); cursor: pointer; }
+    .md-done { text-decoration: line-through; opacity: 0.58; }
+    .md-code {
+      padding: 1px 5px; border-radius: 5px; background: var(--surface-hi);
+      font-family: 'Cascadia Mono', Consolas, monospace; font-size: 10.5px;
+    }
+    .md-pre {
+      margin: 5px 0; padding: 8px 10px; border-radius: 9px;
+      background: rgba(2, 6, 23, 0.62); color: #e2e8f0;
+      font-family: 'Cascadia Mono', Consolas, monospace; font-size: 10.5px; overflow-x: auto;
+    }
+    html[data-theme="mist"] .md-pre { background: rgba(15, 23, 42, 0.08); color: #0f172a; }
+    .notes-preview .katex { color: inherit; font-size: 1.04em; }
+    .notes-preview .md-math-block {
+      margin: 6px 0; padding: 6px 8px; border-radius: 10px;
+      background: var(--surface); border: 1px solid var(--border);
+      overflow-x: auto; overflow-y: hidden;
+      scrollbar-width: thin; scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+    }
+    .notes-preview .md-math-block .katex-display {
+      margin: 0.2em 0; overflow-x: auto; overflow-y: hidden;
+    }
+    .notes-preview .md-math-block::-webkit-scrollbar,
+    .notes-preview .katex-display::-webkit-scrollbar { height: 4px; }
+    .notes-preview .md-math-block::-webkit-scrollbar-thumb,
+    .notes-preview .katex-display::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.38); border-radius: 999px;
+    }
+    body.perf-mode .notes-preview .md-math-block { background: transparent; }
+    .notes-preview .md-math-fallback {
+      font-family: 'Cascadia Mono', Consolas, monospace; font-size: 10.5px; color: var(--accent);
+    }
+
+    .empty {
+      padding: 28px 12px; text-align: center; color: var(--muted); font-size: 11px;
+      border: 1px dashed var(--border); border-radius: 14px;
+    }
+
+    .foot {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 9.5px; color: var(--dim); padding-top: 2px; flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="head">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span class="brand-title">Tasks &amp; Notes</span>
+      </div>
+      <div class="head-right">
+        <div class="seg-tabs" role="tablist">
+          <button id="tab-tasks-btn" type="button" class="seg-tab active" role="tab">Tasks <span id="hdr-task-cnt" class="seg-cnt">0</span></button>
+          <button id="tab-notes-btn" type="button" class="seg-tab" role="tab">Notes <span id="hdr-word-cnt" class="seg-cnt">0w</span></button>
+        </div>
+        <button id="close-btn" type="button" class="close-btn" title="Close (Esc)">✕</button>
+      </div>
+    </header>
+
+    <!-- TASKS PANE -->
+    <section id="pane-tasks" class="pane">
+      <div id="cat-strip" class="cat-strip"></div>
+
+      <form id="task-form" class="add-row">
+        <input id="task-input" type="text" class="txt-inp" placeholder="Add a study task..." maxlength="90" autocomplete="off" />
+        <div class="cat-sel-wrap"><select id="task-cat-sel"></select></div>
+        <button type="submit" class="add-btn" title="Add task">+</button>
+      </form>
+
+      <div class="prog-wrap">
+        <div class="prog-meta">
+          <span id="prog-label">All Tasks</span>
+          <div class="prog-right">
+            <span id="prog-text">0 / 0</span>
+            <button id="clear-done-btn" type="button" class="link-btn hidden">Clear done</button>
+          </div>
+        </div>
+        <div class="prog-track"><div id="prog-fill" class="prog-fill"></div></div>
+      </div>
+
+      <ul id="task-list" class="task-list"></ul>
+    </section>
+
+    <!-- NOTES PANE -->
+    <section id="pane-notes" class="pane hidden">
+      <div class="notes-bar">
+        <span id="saved-tag" class="saved-tag">Synced</span>
+        <div class="notes-acts">
+          <button id="preview-btn" type="button" class="pill-btn accent">Preview</button>
+          <button id="stamp-btn" type="button" class="pill-btn" title="Insert timestamp (Ctrl+T)">+ Time</button>
+          <button id="copy-btn" type="button" class="pill-btn">Copy</button>
+        </div>
+      </div>
+      <textarea id="notes-area" class="notes-area" placeholder="Write Markdown notes... (# Title, **bold**, - [ ] checklist, Ctrl+T timestamp)"></textarea>
+      <div id="notes-preview" class="notes-preview hidden"></div>
+    </section>
+
+    <footer class="foot">
+      <span id="foot-status">Live synced with StudyFlow Hub</span>
+      <span>Esc: Close • Ctrl+T: Timestamp</span>
+    </footer>
+  </div>
+
+  <script src="vendor/katex/katex.min.js"></script>
+  <script src="modules/markdown.js"></script>
+  <script src="modules/glass-select.js"></script>
+  <script src="notes-window.js"></script>
+</body>
+</html>

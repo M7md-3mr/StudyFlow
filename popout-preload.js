@@ -53,4 +53,11 @@ contextBridge.exposeInMainWorld('popoutAPI', {
   spotlightGetIndex: () => ipcRenderer.invoke('spotlight-get-index'),
   openCalcWithExpr: (expr) => ipcRenderer.send('calc-try-example', { expr }),
   openHubTab: (tab) => ipcRenderer.send('open-hub-tab', tab),
+
+  // Floating Quick Tasks & Notes Pop-Out (Bidirectional Live Sync)
+  openNotesWindow: (tab) => ipcRenderer.invoke('open-notes-window', tab),
+  loadTasksNotes: () => ipcRenderer.invoke('notes-get-state'),
+  saveTasksNotes: (payload) => ipcRenderer.invoke('notes-save-state', payload),
+  onTasksNotesSynced: (cb) => safeOn('tasks-notes-synced', cb),
+  onNotesSwitchSubtab: (cb) => safeOn('notes-switch-subtab', cb),
 });

@@ -8,11 +8,48 @@
   />
   <title>StudyFlow — Periodic Table (118 Elements)</title>
   <style>
+    :root, html[data-theme="obsidian"] {
+      color-scheme: dark;
+      --pt-accent: #38bdf8;
+      --pt-bg: linear-gradient(158deg, rgba(14, 20, 38, 0.96), rgba(8, 12, 24, 0.98));
+      --pt-border: rgba(255, 255, 255, 0.19);
+      --pt-text: #f8fafc;
+      --pt-muted: #94a3b8;
+      --pt-surface: rgba(255, 255, 255, 0.065);
+      --pt-surface-hi: rgba(255, 255, 255, 0.11);
+      --pt-input-bg: rgba(6, 10, 22, 0.78);
+      --pt-shadow: 0 16px 38px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    }
+    html[data-theme="prism"] {
+      color-scheme: dark;
+      --pt-accent: #a78bfa;
+      --pt-bg: linear-gradient(158deg, rgba(24, 16, 46, 0.97), rgba(13, 9, 28, 0.98));
+      --pt-border: rgba(196, 181, 253, 0.24);
+    }
+    html[data-theme="emerald"] {
+      color-scheme: dark;
+      --pt-accent: #2dd4bf;
+      --pt-bg: linear-gradient(158deg, rgba(8, 28, 25, 0.97), rgba(5, 17, 16, 0.98));
+      --pt-border: rgba(110, 231, 183, 0.24);
+    }
+    html[data-theme="mist"] {
+      color-scheme: light;
+      --pt-accent: #0284c7;
+      --pt-bg: linear-gradient(160deg, rgba(248, 250, 252, 0.98), rgba(226, 232, 240, 0.98));
+      --pt-border: rgba(15, 23, 42, 0.16);
+      --pt-text: #0f172a;
+      --pt-muted: #475569;
+      --pt-surface: rgba(255, 255, 255, 0.74);
+      --pt-surface-hi: rgba(15, 23, 42, 0.08);
+      --pt-input-bg: #ffffff;
+      --pt-shadow: 0 12px 28px rgba(15, 23, 42, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    }
+
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
     html, body {
       width: 100%; height: 100%; overflow: hidden; background: transparent;
       font-family: 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
-      color: #f8fafc;
+      color: var(--pt-text);
     }
 
     .pt-shell {
@@ -22,11 +59,10 @@
       padding: 8px 10px 8px;
       border-radius: 20px;
       background:
-        radial-gradient(280px 120px at 14% 0%, rgba(56, 189, 248, 0.16), transparent 72%),
-        radial-gradient(240px 110px at 88% 100%, rgba(129, 140, 248, 0.11), transparent 72%),
-        linear-gradient(158deg, rgba(14, 20, 38, 0.96), rgba(8, 12, 24, 0.98));
-      border: 1px solid rgba(255, 255, 255, 0.19);
-      box-shadow: 0 16px 38px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+        radial-gradient(280px 120px at 14% 0%, color-mix(in srgb, var(--pt-accent) 18%, transparent), transparent 72%),
+        var(--pt-bg);
+      border: 1px solid var(--pt-border);
+      box-shadow: var(--pt-shadow);
       display: flex;
       flex-direction: column;
       gap: 6px;
@@ -45,7 +81,9 @@
     .pt-title { font-size: 12.5px; font-weight: 800; letter-spacing: 0.2px; white-space: nowrap; }
     .pt-badge {
       padding: 1.5px 6.5px; border-radius: 999px; font-size: 9px; font-weight: 800; white-space: nowrap;
-      background: rgba(56, 189, 248, 0.18); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.36);
+      background: color-mix(in srgb, var(--pt-accent) 20%, transparent);
+      color: var(--pt-accent);
+      border: 1px solid color-mix(in srgb, var(--pt-accent) 42%, transparent);
     }
 
     .pt-controls {
@@ -53,34 +91,37 @@
     }
     .mode-seg {
       display: inline-flex; padding: 2px; border-radius: 999px;
-      background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12);
+      background: var(--pt-surface); border: 1px solid var(--pt-border);
     }
     .mode-btn {
       height: 18px; padding: 0 7px; border-radius: 999px; border: none; background: transparent;
-      color: #94a3b8; font-size: 9.5px; font-weight: 700; cursor: pointer; font-family: inherit;
+      color: var(--pt-muted); font-size: 9.5px; font-weight: 700; cursor: pointer; font-family: inherit;
       -webkit-app-region: no-drag; transition: all 0.13s ease;
     }
-    .mode-btn:hover { color: #e2e8f0; }
-    .mode-btn.active { background: rgba(56, 189, 248, 0.26); color: #fff; }
+    .mode-btn:hover { color: var(--pt-text); }
+    .mode-btn.active { background: color-mix(in srgb, var(--pt-accent) 26%, transparent); color: var(--pt-text); }
 
     .unit-btn {
       height: 22px; padding: 0 7px; border-radius: 999px; -webkit-app-region: no-drag;
-      border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.07);
-      color: #cbd5e1; font-size: 9.5px; font-weight: 800; cursor: pointer; font-family: inherit;
+      border: 1px solid var(--pt-border); background: var(--pt-surface);
+      color: var(--pt-text); font-size: 9.5px; font-weight: 800; cursor: pointer; font-family: inherit;
     }
-    .unit-btn:hover { background: rgba(56, 189, 248, 0.22); color: #fff; border-color: rgba(56, 189, 248, 0.45); }
+    .unit-btn:hover {
+      background: color-mix(in srgb, var(--pt-accent) 22%, transparent);
+      border-color: color-mix(in srgb, var(--pt-accent) 50%, transparent);
+    }
 
     .pt-search {
       width: 132px; height: 22px; padding: 0 9px; border-radius: 999px; -webkit-app-region: no-drag;
-      border: 1px solid rgba(255, 255, 255, 0.15); background: rgba(6, 10, 22, 0.78);
-      color: #f8fafc; font-size: 10.5px; outline: none; user-select: text;
+      border: 1px solid var(--pt-border); background: var(--pt-input-bg);
+      color: var(--pt-text); font-size: 10.5px; outline: none; user-select: text;
     }
-    .pt-search:focus { border-color: #38bdf8; }
-    .pt-search::placeholder { color: #64748b; }
+    .pt-search:focus { border-color: var(--pt-accent); }
+    .pt-search::placeholder { color: var(--pt-muted); }
 
     .close-btn {
-      width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.15);
-      background: rgba(255, 255, 255, 0.07); color: #cbd5e1; font-size: 10.5px; font-weight: 800;
+      width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--pt-border);
+      background: var(--pt-surface); color: var(--pt-text); font-size: 10.5px; font-weight: 800;
       cursor: pointer; -webkit-app-region: no-drag;
     }
     .close-btn:hover { background: rgba(244, 63, 94, 0.34); color: #fff; }
@@ -121,7 +162,9 @@
     .el-name { font-size: 13px; font-weight: 800; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .pin-tag {
       font-size: 7.5px; font-weight: 800; padding: 1px 4.5px; border-radius: 999px;
-      background: rgba(56, 189, 248, 0.22); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.45);
+      background: color-mix(in srgb, var(--pt-accent) 22%, transparent);
+      color: var(--pt-accent);
+      border: 1px solid color-mix(in srgb, var(--pt-accent) 48%, transparent);
       display: none; flex-shrink: 0;
     }
     .pin-tag.show { display: inline-block; }
@@ -165,17 +208,19 @@
     }
     .cfg-pill {
       padding: 1px 6px; border-radius: 5.5px; flex-shrink: 0;
-      background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.32);
-      color: #7dd3fc; font-family: 'Cascadia Mono', Consolas, monospace; font-size: 9.5px; font-weight: 700;
+      background: color-mix(in srgb, var(--pt-accent) 16%, transparent);
+      border: 1px solid color-mix(in srgb, var(--pt-accent) 36%, transparent);
+      color: var(--pt-accent); font-family: 'Cascadia Mono', Consolas, monospace; font-size: 9.5px; font-weight: 700;
     }
-    .uses-text { color: #cbd5e1; overflow: hidden; text-overflow: ellipsis; }
-    .uses-text b { color: #94a3b8; font-weight: 700; margin-right: 3px; }
+    .uses-text { color: var(--pt-text); opacity: 0.86; overflow: hidden; text-overflow: ellipsis; }
+    .uses-text b { color: var(--pt-muted); font-weight: 700; margin-right: 3px; }
     .copy-pill {
       height: 19px; padding: 0 8px; border-radius: 999px; flex-shrink: 0;
-      border: 1px solid rgba(56, 189, 248, 0.45); background: rgba(56, 189, 248, 0.18);
-      color: #e0f2fe; font-size: 9px; font-weight: 700; cursor: pointer; font-family: inherit;
+      border: 1px solid color-mix(in srgb, var(--pt-accent) 48%, transparent);
+      background: color-mix(in srgb, var(--pt-accent) 18%, transparent);
+      color: var(--pt-text); font-size: 9px; font-weight: 700; cursor: pointer; font-family: inherit;
     }
-    .copy-pill:hover { background: rgba(56, 189, 248, 0.34); color: #fff; }
+    .copy-pill:hover { background: color-mix(in srgb, var(--pt-accent) 34%, transparent); }
 
     /* EXACT 1:1 SYMMETRIC SQUARE 18 x 10 GRID (31px x 31px squares!) */
     .grid-wrap {
@@ -259,7 +304,11 @@
       transition: background 0.12s ease, border-color 0.12s ease;
     }
     .leg-btn:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
-    .leg-btn.active { background: rgba(56, 189, 248, 0.2); border-color: rgba(56, 189, 248, 0.55); color: #fff; }
+    .leg-btn.active {
+      background: color-mix(in srgb, var(--pt-accent) 22%, transparent);
+      border-color: color-mix(in srgb, var(--pt-accent) 55%, transparent);
+      color: var(--pt-text);
+    }
     .leg-dot { width: 6.5px; height: 6.5px; border-radius: 2px; flex-shrink: 0; }
     html[data-theme="prism"] .pt-shell {
       background:
@@ -295,8 +344,12 @@
     html[data-theme="mist"] .cfg-pill { color: #0369a1; }
     html[data-theme="mist"] .el-hero-row,
     html[data-theme="mist"] .el-hero-mass { color: #0f172a; }
+    html[data-theme="mist"] .mini-chip { color: #334155; background: rgba(15, 23, 42, 0.06); border-color: rgba(15, 23, 42, 0.14); }
+    html[data-theme="mist"] .mini-chip.solid { color: #047857; background: rgba(16, 185, 129, 0.14); border-color: rgba(16, 185, 129, 0.32); }
+    html[data-theme="mist"] .mini-chip.liquid { color: #0369a1; background: rgba(14, 165, 233, 0.14); border-color: rgba(14, 165, 233, 0.32); }
+    html[data-theme="mist"] .mini-chip.gas { color: #6d28d9; background: rgba(139, 92, 246, 0.14); border-color: rgba(139, 92, 246, 0.32); }
     body.perf-mode .pt-shell { box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3); }
-    :focus-visible { outline: 2px solid #38bdf8; outline-offset: 1px; }
+    :focus-visible { outline: 2px solid var(--pt-accent); outline-offset: 1px; }
   </style>
 </head>
 <body>

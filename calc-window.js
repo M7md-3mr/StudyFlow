@@ -324,7 +324,10 @@
     document.documentElement.setAttribute('data-theme', theme || 'obsidian');
     if (grapher) grapher.render();
   });
-  api.onPrefsSync((prefs) => applyPrefs(prefs));
+  api.onPrefsSync((prefs) => {
+    applyPrefs(prefs);
+    if (grapher) grapher.render();
+  });
   api.focusInput(() => setTimeout(() => exprInput.focus(), 40));
 
   async function init() {

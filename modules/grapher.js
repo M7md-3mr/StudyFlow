@@ -35,6 +35,7 @@
     function syncTheme() {
       const th = document.documentElement.getAttribute('data-theme') || 'obsidian';
       isLight = th === 'mist';
+      return th;
     }
 
     function splitArgs(str) {
@@ -252,7 +253,14 @@
     }
 
     function drawGrid(w, h) {
-      const bg = isLight ? 'rgba(248, 250, 252, 0.96)' : 'rgba(6, 10, 22, 0.94)';
+      const th = syncTheme();
+      const bg = th === 'mist'
+        ? 'rgba(248, 250, 252, 0.97)'
+        : th === 'prism'
+          ? 'rgba(17, 11, 36, 0.95)'
+          : th === 'emerald'
+            ? 'rgba(5, 20, 18, 0.95)'
+            : 'rgba(6, 10, 22, 0.94)';
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, w, h);
 

@@ -187,11 +187,7 @@ function syncColorStudioUI(skipHex = false, skipRgb = false) {
 function pushRecentColor(hex) {
   const up = hex.toUpperCase();
   recentColors = [up, ...recentColors.filter((c) => c.toUpperCase() !== up)].slice(0, 6);
-  window.overlayAPI.onPrefs && window.overlayAPI.onPrefs((p) => {
-  if (typeof p?.perfMode === 'boolean') document.body.classList.toggle('perf-mode', p.perfMode);
-});
-
-renderRecentColors();
+  renderRecentColors();
 }
 
 function renderRecentColors() {
@@ -303,8 +299,8 @@ function drawBoard(context, forExport) {
     context.fillStyle = '#0b1020';
     context.fillRect(0, 0, cssW, cssH);
   } else if (!forExport && !interactMode) {
-    // Near-invisible tint keeps the transparent window receiving mouse clicks
-    context.fillStyle = 'rgba(8, 12, 24, 0.035)';
+    // Ultra-subtle tint keeps the transparent window receiving mouse clicks without dimming video
+    context.fillStyle = 'rgba(0, 0, 0, 0.008)';
     context.fillRect(0, 0, cssW, cssH);
   }
   if (showGrid) {
@@ -992,6 +988,7 @@ document.addEventListener('keydown', (e) => {
 // Init from main process
 // ---------------------------------------------------------------
 window.overlayAPI.onInit((cfg) => {
+  if (cfg?.theme) document.documentElement.setAttribute('data-theme', cfg.theme);
   interactMode = false;
   dock.classList.remove('interact-mode');
   modeDrawBtn.classList.add('active');
@@ -1016,6 +1013,7 @@ window.overlayAPI.onInit((cfg) => {
 });
 
 window.overlayAPI.onPrefs && window.overlayAPI.onPrefs((p) => {
+  if (p?.theme) document.documentElement.setAttribute('data-theme', p.theme);
   if (typeof p?.perfMode === 'boolean') document.body.classList.toggle('perf-mode', p.perfMode);
 });
 
